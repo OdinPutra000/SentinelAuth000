@@ -498,11 +498,14 @@ function hideMitmBanner() { mitmBanner.classList.remove('show'); }
 
 // ── Button handlers ───────────────────────────────────────────────────────────
 btnRequest.addEventListener('click', () => {
+  // Reset UI FIRST — then call send()
+  // In BC mode, send() runs synchronously and re-enables boxes via handleMessage(otp_issued)
+  // If we reset AFTER send(), we'd immediately disable boxes again (race condition bug)
+  btnRequest.disabled = true;
+  document.getElementById('otpDisplayArea').style.display = 'none';
+  clearBoxes(); setBoxes(false); btnSubmit.disabled = true; hideAlerts();
   send({type:'otp_request'});
-  btnRequest.disabled=true;
-  document.getElementById('otpDisplayArea').style.display='none';
-  clearBoxes(); setBoxes(false); btnSubmit.disabled=true; hideAlerts();
-  setTimeout(()=>{btnRequest.disabled=false;},2000);
+  setTimeout(() => { btnRequest.disabled = false; }, 2000);
 });
 btnSubmit.addEventListener('click', () => {
   const otp = getOtp();
