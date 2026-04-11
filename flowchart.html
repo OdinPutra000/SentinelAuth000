@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SentinelAuth — Cryptography Flowchart & Presentation</title>
+    <meta name="description" content="SentinelAuth Cryptography Flowchart — interactive PPT-style presentation of HMAC-SHA256-based OTP authentication.">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --dark: #0a0f1e;
+            --dark2: #111827;
+            --card: #1e293b;
+            --border: #334155;
+            --text: #f1f5f9;
+            --mute: #94a3b8;
+            --blue:   #3b82f6;
+            --green:  #10b981;
+            --amber:  #f59e0b;
+            --rose:   #f43f5e;
+            --violet: #8b5cf6;
+            --cyan:   #06b6d4;
+            --indigo: #6366f1;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: var(--dark);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        /* ── TOP NAV ── */
+        nav {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+            background: rgba(10,15,30,0.9);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .nav-brand { font-size: 1.1rem; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; }
+        .nav-tabs { display: flex; gap: 6px; }
+        .nav-tab {
+            padding: 7px 18px;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+            background: transparent;
+            color: var(--mute);
+            font-family: 'Poppins', sans-serif;
+        }
+        .nav-tab:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+        .nav-tab.active { color: white; background: var(--blue); border-color: var(--blue); }
+        .btn-back { text-decoration: none; color: var(--mute); font-size: 0.82rem; font-weight: 500; transition: color 0.2s; display:flex;align-items:center;gap:5px; }
+        .btn-back:hover { color: var(--text); }
+
+        /* ── MAIN CONTENT ── */
+        main { padding-top: 70px; }
+
+        /* ── VIEWS ── */
+        .view { display: none; padding: 40px 24px; max-width: 1100px; margin: 0 auto; }
+        .view.active { display: block; }
+
+        /* ══════════════════════════
+           VIEW 1 — FLOWCHART
+        ══════════════════════════ */
+        .view-title {
+            text-align: center;
+            margin-bottom: 48px;
+        }
+        .view-title h1 { font-size: 2rem; font-weight: 800; margin-bottom: 8px; }
+        .view-title p  { color: var(--mute); font-size: 0.95rem; }
+
+        .flowchart {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0;
+        }
+
+        /* Actors row */
+        .actors { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; width: 100%; margin-bottom: 32px; }
+        .actor-box {
+            text-align: center;
+            padding: 16px 12px;
+            border-radius: 12px;
+            border: 2px solid;
+            font-weight: 700;
+            font-size: 1rem;
+        }
+        .actor-client  { border-color: var(--blue);   background: rgba(59,130,246,0.1);   color: var(--blue); }
+        .actor-network { border-color: var(--amber);  background: rgba(245,158,11,0.1);   color: var(--amber); }
+        .actor-server  { border-color: var(--green);  background: rgba(16,185,129,0.1);   color: var(--green); }
+        .actor-icon { font-size: 1.8rem; margin-bottom: 4px; display: block; }
+
+        /* Sequence diagram columns */
+        .sequence-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            width: 100%;
+            position: relative;
+        }
+
+        .lane {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+        .lane-line {
+            width: 2px;
+            height: 100%;
+            position: absolute;
+            top: 0; left: 50%;
+            transform: translateX(-50%);
+        }
+        .lane-line-client  { background: linear-gradient(to bottom, rgba(59,130,246,0.6), rgba(59,130,246,0.1)); }
+        .lane-line-network { background: linear-gradient(to bottom, rgba(245,158,11,0.6), rgba(245,158,11,0.1)); }
+        .lane-line-server  { background: linear-gradient(to bottom, rgba(16,185,129,0.6), rgba(16,185,129,0.1)); }
+
+        /* Steps in sequence */
+        .seq-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            width: 100%;
+            min-height: 90px;
+            align-items: center;
+            position: relative;
+        }
+
+        .seq-node {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            z-index: 2;
+        }
+
+        .step-box {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 0.78rem;
+            text-align: center;
+            max-width: 200px;
+            line-height: 1.4;
+            cursor: default;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .step-box:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
+        .step-box.client  { border-color: var(--blue);   }
+        .step-box.server  { border-color: var(--green);  }
+        .step-box.network { border-color: var(--amber);  }
+        .step-box.danger  { border-color: var(--rose);   background: rgba(244,63,94,0.08); }
+        .step-box .step-icon { font-size: 1.2rem; display: block; margin-bottom: 3px; }
+        .step-box .step-label { font-weight: 700; font-size: 0.72rem; letter-spacing: 0.04em; color: var(--mute); text-transform: uppercase; display: block; margin-bottom: 2px; }
+        .step-box .step-text { color: var(--text); font-size: 0.8rem; }
+        .step-box .step-mono { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: var(--mute); margin-top: 3px; display: block; }
+
+        /* Horizontal arrows spanning columns */
+        .arrow-span {
+            grid-column: 1 / 4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 6px 20px;
+            position: relative;
+        }
+        .arrow-body {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--mute);
+            width: 100%;
+            max-width: 500px;
+        }
+        .arrow-line-h {
+            flex: 1;
+            height: 2px;
+            position: relative;
+            overflow: hidden;
+            border-radius: 2px;
+        }
+        .al-blue   { background: rgba(59,130,246,0.3); }
+        .al-green  { background: rgba(16,185,129,0.3); }
+        .al-amber  { background: rgba(245,158,11,0.3); }
+        .al-rose   { background: rgba(244,63,94,0.3); }
+        .arrow-moving {
+            position: absolute; top: -3px;
+            width: 10px; height: 8px; border-radius: 4px;
+            animation: move-arrow 2s linear infinite;
+        }
+        .am-blue   { background: var(--blue);  }
+        .am-green  { background: var(--green); }
+        .am-amber  { background: var(--amber); }
+        .am-rose   { background: var(--rose);  }
+        @keyframes move-arrow { 0% { left:-10px; } 100% { left:100%; } }
+        .arrow-tip { font-size: 1rem; }
+
+        /* Legend */
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            justify-content: center;
+            margin-top: 40px;
+            padding: 20px;
+            background: var(--card);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+        .legend-item { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; }
+        .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+        /* ══════════════════════════
+           VIEW 2 — PPT SLIDES
+        ══════════════════════════ */
+        .ppt-wrapper {
+            position: relative;
+        }
+        .slide-counter {
+            text-align: center;
+            color: var(--mute);
+            font-size: 0.82rem;
+            margin-bottom: 16px;
+            font-weight: 500;
+        }
+        .slides-container {
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            min-height: 480px;
+            background: var(--dark2);
+        }
+        .slide {
+            display: none;
+            padding: 48px 52px;
+            min-height: 480px;
+            animation: slide-in 0.4s ease;
+        }
+        .slide.active { display: flex; flex-direction: column; justify-content: center; }
+        @keyframes slide-in { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
+
+        /* Slide themes */
+        .slide-cover {
+            background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 50%, #134e4a 100%);
+            align-items: center;
+            text-align: center;
+        }
+        .slide-cover h1 { font-size: 2.8rem; font-weight: 800; margin-bottom: 10px; line-height: 1.2; }
+        .slide-cover .subtitle { font-size: 1.1rem; color: #94a3b8; }
+        .slide-cover .badge { display: inline-block; background: rgba(99,102,241,0.2); border: 1px solid var(--indigo); color: var(--indigo); padding: 4px 14px; border-radius: 30px; font-size: 0.78rem; font-weight: 600; margin-bottom: 24px; }
+
+        .slide-section-title {
+            background: linear-gradient(135deg, #1e293b, #0a0f1e);
+            align-items: center;
+            text-align: center;
+        }
+        .slide-section-title h2 { font-size: 2rem; font-weight: 800; }
+        .slide-section-title .section-num { font-size: 5rem; font-weight: 900; opacity: 0.08; position: absolute; top: 20px; right: 30px; line-height: 1; }
+
+        .slide-content h2 { font-size: 1.5rem; font-weight: 700; margin-bottom: 24px; display: flex; align-items: center; gap: 10px; }
+        .slide-content p, .slide-content li { font-size: 0.92rem; color: var(--mute); line-height: 1.7; }
+        .slide-content ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+        .slide-content li { display: flex; align-items: flex-start; gap: 10px; }
+        .slide-content li::before { content: '▸'; color: var(--blue); flex-shrink: 0; margin-top: 2px; }
+        .slide-content li strong { color: var(--text); }
+
+        .slide-two-col { display: grid !important; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+
+        .pill-grid { display: flex; flex-direction: column; gap: 12px; }
+        .pill {
+            display: flex; align-items: center; gap: 14px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 16px;
+        }
+        .pill-icon { font-size: 1.4rem; flex-shrink: 0; }
+        .pill-text strong { display: block; font-size: 0.85rem; color: var(--text); }
+        .pill-text span { font-size: 0.75rem; color: var(--mute); }
+
+        .attack-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+        .attack-card {
+            background: rgba(244,63,94,0.06);
+            border: 1px solid rgba(244,63,94,0.3);
+            border-radius: 10px;
+            padding: 18px 14px;
+            text-align: center;
+        }
+        .attack-card .a-icon { font-size: 2rem; margin-bottom: 8px; }
+        .attack-card strong { display: block; font-size: 0.85rem; color: var(--text); margin-bottom: 4px; }
+        .attack-card span { font-size: 0.75rem; color: var(--mute); }
+        .attack-defense { display: block; margin-top: 6px; font-size: 0.72rem; color: var(--green); font-weight: 600; }
+
+        .code-block {
+            background: #0d1117;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            line-height: 1.8;
+            color: #e2e8f0;
+            overflow-x: auto;
+        }
+        .code-block .kw  { color: #c792ea; }
+        .code-block .fn  { color: #82aaff; }
+        .code-block .str { color: #c3e88d; }
+        .code-block .cm  { color: #546e7a; }
+        .code-block .hl  { color: #f78c6c; }
+
+        .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+        .summary-card {
+            border-radius: 12px;
+            padding: 20px 16px;
+            text-align: center;
+            border: 1px solid;
+        }
+        .summary-card .s-icon { font-size: 2rem; margin-bottom: 8px; }
+        .summary-card strong { display: block; font-size: 0.88rem; color: var(--text); margin-bottom: 4px; }
+        .summary-card span { font-size: 0.75rem; color: var(--mute); }
+
+        /* Slide nav buttons */
+        .slide-nav {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            margin-top: 20px;
+        }
+        .slide-btn {
+            background: var(--card);
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 8px;
+            padding: 10px 24px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Poppins', sans-serif;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        .slide-btn:hover { background: var(--blue); border-color: var(--blue); }
+        .slide-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+        .slide-btn:disabled:hover { background: var(--card); border-color: var(--border); }
+
+        .slide-dots { display: flex; gap: 8px; align-items: center; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); cursor: pointer; transition: background 0.2s, transform 0.2s; }
+        .dot.active { background: var(--blue); transform: scale(1.4); }
+
+        /* Gradient text */
+        .grad-blue   { background: linear-gradient(135deg, #60a5fa, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .grad-green  { background: linear-gradient(135deg, #34d399, #06b6d4); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .grad-amber  { background: linear-gradient(135deg, #fbbf24, #f97316); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .grad-violet { background: linear-gradient(135deg, #a78bfa, #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+
+        /* Progress bar */
+        .progress-bar { width: 100%; height: 3px; background: var(--border); border-radius: 3px; margin-bottom: 20px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--blue), var(--violet)); border-radius: 3px; transition: width 0.4s ease; }
+    </style>
+</head>
+<body>
+
+<!-- TOP NAV -->
+<nav>
+    <div class="nav-brand">🛡️ SentinelAuth</div>
+    <div class="nav-tabs">
+        <button class="nav-tab active" onclick="showView('flowchart')" id="tab-flowchart">📊 Flowchart</button>
+        <button class="nav-tab"       onclick="showView('ppt')"       id="tab-ppt">🎞️ Presentation</button>
+    </div>
+    <a href="index.html" class="btn-back">← Back to Simulator</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════
+     VIEW 1 — SEQUENCE FLOWCHART
+═══════════════════════════════ -->
+<div class="view active" id="view-flowchart">
+    <div class="view-title">
+        <h1 class="grad-blue">Cryptography Flow — Sequence Diagram</h1>
+        <p>How HMAC-SHA256-based OTP authentication works end-to-end</p>
+    </div>
+
+    <div class="flowchart">
+
+        <!-- ACTORS -->
+        <div class="actors">
+            <div class="actor-box actor-client">
+                <span class="actor-icon">👤</span>
+                Client / User App
+            </div>
+            <div class="actor-box actor-network">
+                <span class="actor-icon">🌐</span>
+                Network Router
+            </div>
+            <div class="actor-box actor-server">
+                <span class="actor-icon">🖥️</span>
+                Auth Server
+            </div>
+        </div>
+
+        <!-- ROW 1: OTP Request -->
+        <div class="seq-row">
+            <div class="seq-node">
+                <div class="step-box client">
+                    <span class="step-icon">🖱️</span>
+                    <span class="step-label">Action</span>
+                    <span class="step-text">User clicks<br><strong>Request OTP</strong></span>
+                </div>
+            </div>
+            <div class="seq-node"></div>
+            <div class="seq-node"></div>
+        </div>
+
+        <div class="arrow-span">
+            <div class="arrow-body" style="max-width:66%;margin-left:33%;">
+                <span class="arrow-tip" style="color:var(--blue);">→</span>
+                <div class="arrow-line-h al-blue"><div class="arrow-moving am-blue"></div></div>
+                <span style="color:var(--blue); font-weight:700;">OTP Request</span>
+                <div class="arrow-line-h al-blue"><div class="arrow-moving am-blue" style="animation-delay:1s;"></div></div>
+                <span class="arrow-tip" style="color:var(--blue);">→</span>
+            </div>
+        </div>
+
+        <!-- ROW 2: Server generates OTP -->
+        <div class="seq-row">
+            <div class="seq-node"></div>
+            <div class="seq-node"></div>
+            <div class="seq-node">
+                <div class="step-box server">
+                    <span class="step-icon">⚙️</span>
+                    <span class="step-label">Server Process</span>
+                    <span class="step-text"><strong>Generate OTP</strong><br>+ Salt + Nonce</span>
+                    <span class="step-mono">OTP = rand(6)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ROW 3: SHA-256 Hash -->
+        <div class="seq-row">
+            <div class="seq-node"></div>
+            <div class="seq-node"></div>
+            <div class="seq-node">
+                <div class="step-box server">
+                    <span class="step-icon">🔑</span>
+                    <span class="step-label">SHA-256</span>
+                    <span class="step-text"><strong>Hash(OTP+Salt)</strong><br>stored in DB</span>
+                    <span class="step-mono">H = SHA256(OTP‖Salt)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ROW 4: HMAC sign -->
+        <div class="seq-row">
+            <div class="seq-node"></div>
+            <div class="seq-node"></div>
+            <div class="seq-node">
+                <div class="step-box server">
+                    <span class="step-icon">✍️</span>
+                    <span class="step-label">HMAC-SHA256</span>
+                    <span class="step-text"><strong>Sign payload</strong><br>with secret key</span>
+                    <span class="step-mono">HMAC(OTP‖Nonce, K)</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="arrow-span">
+            <div class="arrow-body" style="max-width:66%;">
+                <span class="arrow-tip" style="color:var(--green);">←</span>
+                <div class="arrow-line-h al-green"><div class="arrow-moving am-green"></div></div>
+                <span style="color:var(--green); font-weight:700;">OTP + Nonce + HMAC</span>
+                <div class="arrow-line-h al-green"><div class="arrow-moving am-green" style="animation-delay:1s;"></div></div>
+                <span class="arrow-tip" style="color:var(--green);">←</span>
+            </div>
+        </div>
+
+        <!-- ROW 5: User enters OTP -->
+        <div class="seq-row">
+            <div class="seq-node">
+                <div class="step-box client">
+                    <span class="step-icon">⌨️</span>
+                    <span class="step-label">User Action</span>
+                    <span class="step-text">User enters OTP<br>in 6-digit boxes</span>
+                </div>
+            </div>
+            <div class="seq-node"></div>
+            <div class="seq-node"></div>
+        </div>
+
+        <div class="arrow-span">
+            <div class="arrow-body" style="max-width:66%;margin-left:16%;">
+                <span class="arrow-tip" style="color:var(--amber);">→</span>
+                <div class="arrow-line-h al-amber"><div class="arrow-moving am-amber"></div></div>
+                <span style="color:var(--amber); font-weight:700;">Payload {OTP, Nonce, HMAC}</span>
+                <div class="arrow-line-h al-amber"><div class="arrow-moving am-amber" style="animation-delay:0.8s;"></div></div>
+                <span class="arrow-tip" style="color:var(--amber);">→</span>
+            </div>
+        </div>
+
+        <!-- ROW 6: Network (possible MITM) -->
+        <div class="seq-row">
+            <div class="seq-node"></div>
+            <div class="seq-node">
+                <div class="step-box network">
+                    <span class="step-icon">🌐</span>
+                    <span class="step-label">Network Layer</span>
+                    <span class="step-text">Possible MITM<br>Sniff / Tamper / Replay</span>
+                </div>
+            </div>
+            <div class="seq-node"></div>
+        </div>
+
+        <div class="arrow-span">
+            <div class="arrow-body" style="max-width:40%;margin-left:33%;">
+                <span class="arrow-tip" style="color:var(--amber);">→</span>
+                <div class="arrow-line-h al-amber"><div class="arrow-moving am-amber" style="animation-delay:0.5s;"></div></div>
+                <span style="color:var(--amber); font-weight:700;">Forwarded</span>
+                <div class="arrow-line-h al-amber"><div class="arrow-moving am-amber" style="animation-delay:1.2s;"></div></div>
+                <span class="arrow-tip" style="color:var(--amber);">→</span>
+            </div>
+        </div>
+
+        <!-- ROW 7: Server checks Nonce -->
+        <div class="seq-row">
+            <div class="seq-node"></div>
+            <div class="seq-node"></div>
+            <div class="seq-node">
+                <div class="step-box server">
+                    <span class="step-icon">🎫</span>
+                    <span class="step-label">Check 1 — Nonce</span>
+                    <span class="step-text"><strong>Nonce in usedSet?</strong><br>If yes → Replay Blocked</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ROW 8: HMAC verify -->
+        <div class="seq-row">
+            <div class="seq-node"></div>
+            <div class="seq-node"></div>
+            <div class="seq-node">
+                <div class="step-box server">
+                    <span class="step-icon">🔍</span>
+                    <span class="step-label">Check 2 — HMAC</span>
+                    <span class="step-text"><strong>Recompute HMAC</strong><br>Mismatch? → Tampered!</span>
+                    <span class="step-mono">HMAC(OTP‖Nonce,K)==sig?</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ROW 9: SHA-256 verify -->
+        <div class="seq-row">
+            <div class="seq-node"></div>
+            <div class="seq-node"></div>
+            <div class="seq-node">
+                <div class="step-box server">
+                    <span class="step-icon">🔑</span>
+                    <span class="step-label">Check 3 — SHA-256</span>
+                    <span class="step-text"><strong>Recompute Hash</strong><br>Matches stored? ✅</span>
+                    <span class="step-mono">SHA256(OTP‖Salt)==H?</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="arrow-span">
+            <div class="arrow-body" style="max-width:66%;">
+                <span class="arrow-tip" style="color:var(--green);">←</span>
+                <div class="arrow-line-h al-green"><div class="arrow-moving am-green"></div></div>
+                <span style="color:var(--green); font-weight:700;">✅ Auth Result</span>
+                <div class="arrow-line-h al-green"><div class="arrow-moving am-green" style="animation-delay:0.7s;"></div></div>
+                <span class="arrow-tip" style="color:var(--green);">←</span>
+            </div>
+        </div>
+
+        <!-- ROW 10: Client receives result -->
+        <div class="seq-row">
+            <div class="seq-node">
+                <div class="step-box client">
+                    <span class="step-icon">✅</span>
+                    <span class="step-label">Result</span>
+                    <span class="step-text"><strong>Authenticated!</strong><br>Access Granted</span>
+                </div>
+            </div>
+            <div class="seq-node"></div>
+            <div class="seq-node"></div>
+        </div>
+
+        <!-- LEGEND -->
+        <div class="legend">
+            <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div> Client action</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Server response</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div> Network / MITM zone</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--violet)"></div> Cryptographic operation</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--rose)"></div> Attack / Failure path</div>
+        </div>
+
+    </div>
+</div>
+
+<!-- ═══════════════════════════════
+     VIEW 2 — PPT SLIDES
+═══════════════════════════════ -->
+<div class="view" id="view-ppt">
+    <div class="ppt-wrapper">
+
+        <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:12.5%"></div></div>
+        <div class="slide-counter" id="slideCounter">Slide 1 of 8</div>
+
+        <div class="slides-container">
+
+            <!-- SLIDE 1: COVER -->
+            <div class="slide slide-cover active" id="slide-1">
+                <div class="badge">Cybersecurity Demonstration</div>
+                <h1 class="grad-violet">SentinelAuth</h1>
+                <p class="subtitle">How cryptographic OTP authentication protects<br>against real-world cyberattacks</p>
+                <div style="margin-top:32px;display:flex;gap:16px;justify-content:center;flex-wrap:wrap;">
+                    <div style="background:rgba(59,130,246,0.15);border:1px solid rgba(59,130,246,0.4);border-radius:8px;padding:8px 18px;font-size:0.8rem;color:var(--blue);">🔑 HMAC-SHA256</div>
+                    <div style="background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.4);border-radius:8px;padding:8px 18px;font-size:0.8rem;color:var(--green);">🧂 Salted Hashing</div>
+                    <div style="background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.4);border-radius:8px;padding:8px 18px;font-size:0.8rem;color:var(--amber);">🎫 Nonce Protection</div>
+                    <div style="background:rgba(244,63,94,0.15);border:1px solid rgba(244,63,94,0.4);border-radius:8px;padding:8px 18px;font-size:0.8rem;color:var(--rose);">🌐 MITM Simulation</div>
+                </div>
+            </div>
+
+            <!-- SLIDE 2: PROBLEM STATEMENT -->
+            <div class="slide slide-content" id="slide-2">
+                <h2>🤔 <span class="grad-amber">The Problem</span></h2>
+                <ul>
+                    <li><strong>Simple passwords are weak</strong> — Can be guessed, phished, or leaked in data breaches.</li>
+                    <li><strong>OTPs add a layer</strong> — But only if transmitted and verified securely.</li>
+                    <li><strong>Network attacks are real</strong> — Man-in-the-Middle attackers can intercept, modify or replay messages.</li>
+                    <li><strong>We need cryptographic guarantees</strong> — Proving that a message came from a trusted source and was not tampered with.</li>
+                </ul>
+                <div style="margin-top:24px;padding:16px 20px;background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.3);border-radius:10px;font-size:0.85rem;color:var(--mute);">
+                    <strong style="color:var(--rose);">Key insight:</strong> An OTP sent over an insecure channel without a signature is no more secure than a password.
+                </div>
+            </div>
+
+            <!-- SLIDE 3: THE THREE PRIMITIVES -->
+            <div class="slide slide-content" id="slide-3">
+                <h2>🔐 <span class="grad-blue">3 Cryptographic Primitives</span></h2>
+                <div class="pill-grid">
+                    <div class="pill">
+                        <span class="pill-icon">🔑</span>
+                        <div class="pill-text">
+                            <strong>SHA-256 (Hashing)</strong>
+                            <span>One-way function. SHA256(OTP + Salt) stored on server. Original OTP never saved — can't be reversed.</span>
+                        </div>
+                    </div>
+                    <div class="pill">
+                        <span class="pill-icon">🧂</span>
+                        <div class="pill-text">
+                            <strong>Salt (Random Padding)</strong>
+                            <span>Random 128-bit value added before hashing. Prevents rainbow table attacks — identical OTPs hash differently.</span>
+                        </div>
+                    </div>
+                    <div class="pill">
+                        <span class="pill-icon">✍️</span>
+                        <div class="pill-text">
+                            <strong>HMAC-SHA256 (Message Authentication)</strong>
+                            <span>Keyed hash using a secret key. Proves authenticity and integrity. If any bit changes, HMAC verification fails.</span>
+                        </div>
+                    </div>
+                    <div class="pill">
+                        <span class="pill-icon">🎫</span>
+                        <div class="pill-text">
+                            <strong>Nonce (Number Used Once)</strong>
+                            <span>Unique random token per session. Server blacklists used nonces — blocks replay attacks instantly.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SLIDE 4: OTP GENERATION FLOW -->
+            <div class="slide slide-content" id="slide-4">
+                <h2>⚙️ <span class="grad-green">OTP Generation Flow</span></h2>
+                <div class="code-block">
+<span class="cm">// 1. Generate random values</span>
+<span class="kw">const</span> OTP   = <span class="fn">randomDigits</span>(<span class="hl">6</span>);      <span class="cm">// e.g. "847291"</span>
+<span class="kw">const</span> salt  = <span class="fn">randomHex</span>(<span class="hl">16</span>);     <span class="cm">// 128-bit salt</span>
+<span class="kw">const</span> nonce = <span class="str">"NNC-"</span> + <span class="fn">randomHex</span>(<span class="hl">16</span>); <span class="cm">// unique token</span>
+
+<span class="cm">// 2. Hash OTP+Salt → store on server (never the raw OTP!)</span>
+storedHash = <span class="fn">SHA256</span>(OTP + salt);
+
+<span class="cm">// 3. Sign the payload with HMAC for integrity</span>
+signature  = <span class="fn">HMAC_SHA256</span>(OTP + nonce, <span class="str">SECRET_KEY</span>);
+
+<span class="cm">// 4. Send to Client → {OTP, nonce, signature}</span>
+<span class="cm">// Server keeps → {storedHash, nonce, salt, expiry}</span>
+                </div>
+                <p style="margin-top:14px;font-size:0.8rem;color:var(--mute);">The raw OTP is <strong style="color:var(--rose);">never stored</strong> on the server. Only its irreversible SHA-256 hash is kept.</p>
+            </div>
+
+            <!-- SLIDE 5: VERIFICATION FLOW -->
+            <div class="slide slide-content" id="slide-5">
+                <h2>✅ <span class="grad-green">Server Verification — 3 Checks</span></h2>
+                <div class="code-block">
+<span class="cm">// Payload received: {submittedOTP, nonce, sig, salt}</span>
+
+<span class="cm">// CHECK 1 — Anti-Replay (Nonce)</span>
+<span class="kw">if</span> (usedNonces.<span class="fn">has</span>(nonce)) <span class="fn">BLOCK</span>(<span class="str">"Replay"</span>);
+
+<span class="cm">// CHECK 2 — Integrity (HMAC)</span>
+expected = <span class="fn">HMAC_SHA256</span>(submittedOTP + nonce, SECRET_KEY);
+<span class="kw">if</span> (expected !== sig) <span class="fn">BLOCK</span>(<span class="str">"Tampered"</span>);
+
+<span class="cm">// CHECK 3 — Correctness (SHA-256 hash)</span>
+computedHash = <span class="fn">SHA256</span>(submittedOTP + salt);
+<span class="kw">if</span> (computedHash !== storedHash) <span class="fn">BLOCK</span>(<span class="str">"Wrong OTP"</span>);
+
+<span class="cm">// All checks passed → AUTHENTICATED ✅</span>
+usedNonces.<span class="fn">add</span>(nonce); <span class="cm">// mark nonce as spent</span>
+                </div>
+            </div>
+
+            <!-- SLIDE 6: ATTACKS -->
+            <div class="slide slide-content" id="slide-6">
+                <h2>⚔️ <span class="grad-violet">Attack Vectors & Defenses</span></h2>
+                <div class="attack-grid">
+                    <div class="attack-card">
+                        <div class="a-icon">👁️</div>
+                        <strong>Passive Sniffing</strong>
+                        <span>Attacker reads OTP in transit</span>
+                        <span class="attack-defense">⚡ HMAC ensures only holder of SecretKey can forge a valid sig</span>
+                    </div>
+                    <div class="attack-card">
+                        <div class="a-icon">✏️</div>
+                        <strong>Payload Tampering</strong>
+                        <span>Attacker modifies OTP en route</span>
+                        <span class="attack-defense">⚡ HMAC mismatch detected → request blocked immediately</span>
+                    </div>
+                    <div class="attack-card">
+                        <div class="a-icon">🔁</div>
+                        <strong>Replay Attack</strong>
+                        <span>Old captured payload resent</span>
+                        <span class="attack-defense">⚡ Nonce already in usedSet → blocked on first replay attempt</span>
+                    </div>
+                    <div class="attack-card" style="border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06);">
+                        <div class="a-icon">⏰</div>
+                        <strong>Delayed OTP</strong>
+                        <span>Old OTP used after 30s</span>
+                        <span class="attack-defense" style="color:var(--amber);">⚡ Expiry timestamp enforced at server</span>
+                    </div>
+                    <div class="attack-card" style="border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06);">
+                        <div class="a-icon">🌈</div>
+                        <strong>Rainbow Table</strong>
+                        <span>Pre-computed hash lookup</span>
+                        <span class="attack-defense" style="color:var(--amber);">⚡ Random salt makes pre-computation infeasible</span>
+                    </div>
+                    <div class="attack-card" style="border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.06);">
+                        <div class="a-icon">🔨</div>
+                        <strong>Brute Force</strong>
+                        <span>Guessing OTP combinations</span>
+                        <span class="attack-defense" style="color:var(--amber);">⚡ 3-attempt lockout + 30s expiry limits guessing</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SLIDE 7: SYSTEM ARCHITECTURE -->
+            <div class="slide slide-content" id="slide-7">
+                <h2>🏗️ <span class="grad-blue">System Architecture</span></h2>
+                <div class="slide-two-col" style="display:grid;">
+                    <div>
+                        <p style="margin-bottom:12px;color:var(--text);font-weight:600;">Client Side</p>
+                        <ul>
+                            <li><strong>6-box OTP input</strong> with auto-advance focus</li>
+                            <li><strong>30-second countdown</strong> timer enforcement</li>
+                            <li><strong>Attempt counter</strong> (3 max)</li>
+                            <li><strong>Live Crypto Flow</strong> visualizer panel</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <p style="margin-bottom:12px;color:var(--text);font-weight:600;">Server Side</p>
+                        <ul>
+                            <li><strong>SHA-256 hash</strong> of OTP+Salt stored</li>
+                            <li><strong>HMAC-SHA256</strong> signature verification</li>
+                            <li><strong>Nonce blacklist</strong> (Set of used tokens)</li>
+                            <li><strong>Session expiry</strong> enforced in memory</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <p style="margin-bottom:12px;color:var(--text);font-weight:600;">MITM Simulation</p>
+                        <ul>
+                            <li>Toggle-able <strong>attack mode</strong></li>
+                            <li>Passive / Tamper / Replay vectors</li>
+                            <li>Real-time intercept viewer</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <p style="margin-bottom:12px;color:var(--text);font-weight:600;">Tech Stack</p>
+                        <ul>
+                            <li><strong>HTML5 + CSS3 + Vanilla JS</strong></li>
+                            <li><strong>CryptoJS 4.1.1</strong> — browser crypto</li>
+                            <li>No backend — fully client-side sim</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SLIDE 8: SUMMARY -->
+            <div class="slide slide-content" id="slide-8">
+                <h2>🎯 <span class="grad-green">Key Takeaways</span></h2>
+                <div class="summary-grid">
+                    <div class="summary-card" style="border-color:rgba(59,130,246,0.4);background:rgba(59,130,246,0.08);">
+                        <div class="s-icon">🔑</div>
+                        <strong>SHA-256</strong>
+                        <span>Irreversible hashing protects stored credentials</span>
+                    </div>
+                    <div class="summary-card" style="border-color:rgba(245,158,11,0.4);background:rgba(245,158,11,0.08);">
+                        <div class="s-icon">🧂</div>
+                        <strong>Salt</strong>
+                        <span>Unique per-session random padding defeats rainbow tables</span>
+                    </div>
+                    <div class="summary-card" style="border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.08);">
+                        <div class="s-icon">✍️</div>
+                        <strong>HMAC</strong>
+                        <span>Message authentication code proves integrity</span>
+                    </div>
+                    <div class="summary-card" style="border-color:rgba(139,92,246,0.4);background:rgba(139,92,246,0.08);">
+                        <div class="s-icon">🎫</div>
+                        <strong>Nonce</strong>
+                        <span>One-time token eliminates replay attacks</span>
+                    </div>
+                    <div class="summary-card" style="border-color:rgba(244,63,94,0.4);background:rgba(244,63,94,0.08);">
+                        <div class="s-icon">⏰</div>
+                        <strong>Expiry</strong>
+                        <span>Time-bound sessions limit attack windows</span>
+                    </div>
+                    <div class="summary-card" style="border-color:rgba(6,182,212,0.4);background:rgba(6,182,212,0.08);">
+                        <div class="s-icon">🔒</div>
+                        <strong>Lockout</strong>
+                        <span>3-attempt limit prevents brute force attacks</span>
+                    </div>
+                </div>
+                <div style="margin-top:24px;text-align:center;color:var(--mute);font-size:0.85rem;">
+                    Try the live simulator → <a href="index.html" style="color:var(--blue);font-weight:600;text-decoration:none;">index.html</a>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- SLIDE NAVIGATION -->
+        <div class="slide-nav">
+            <button class="slide-btn" id="btnPrev" onclick="changeSlide(-1)" disabled>← Prev</button>
+            <div class="slide-dots" id="slideDots"></div>
+            <button class="slide-btn" id="btnNext" onclick="changeSlide(1)">Next →</button>
+        </div>
+
+    </div>
+</div>
+
+</main>
+
+<script>
+    // ── View Toggle ──
+    function showView(name) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        document.getElementById('view-' + name).classList.add('active');
+        document.getElementById('tab-' + name).classList.add('active');
+    }
+
+    // ── Slide Logic ──
+    const TOTAL_SLIDES = 8;
+    let currentSlide = 1;
+
+    // Build dots
+    const dotsContainer = document.getElementById('slideDots');
+    for (let i = 1; i <= TOTAL_SLIDES; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'dot' + (i === 1 ? ' active' : '');
+        dot.onclick = () => goToSlide(i);
+        dotsContainer.appendChild(dot);
+    }
+
+    function updateSlideUI() {
+        // Show/hide slides
+        document.querySelectorAll('.slide').forEach((s, idx) => {
+            s.classList.toggle('active', idx + 1 === currentSlide);
+        });
+        // Update dots
+        document.querySelectorAll('.dot').forEach((d, idx) => {
+            d.classList.toggle('active', idx + 1 === currentSlide);
+        });
+        // Counter & progress
+        document.getElementById('slideCounter').textContent = `Slide ${currentSlide} of ${TOTAL_SLIDES}`;
+        document.getElementById('progressFill').style.width = ((currentSlide / TOTAL_SLIDES) * 100) + '%';
+        // Buttons
+        document.getElementById('btnPrev').disabled = currentSlide === 1;
+        document.getElementById('btnNext').disabled = currentSlide === TOTAL_SLIDES;
+    }
+
+    function changeSlide(dir) { goToSlide(currentSlide + dir); }
+
+    function goToSlide(n) {
+        if (n < 1 || n > TOTAL_SLIDES) return;
+        currentSlide = n;
+        updateSlideUI();
+    }
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+        if (document.getElementById('view-ppt').classList.contains('active')) {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') changeSlide(1);
+            if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   changeSlide(-1);
+        }
+    });
+</script>
+</body>
+</html>

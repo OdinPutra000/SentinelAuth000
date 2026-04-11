@@ -1,0 +1,13 @@
+{
+  "name": "sentinelauth",
+  "version": "2.0.0",
+  "description": "SentinelAuth — Multi-Device Two-User OTP Cybersecurity Demo",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  }
+}

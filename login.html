@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SentinelAuth — Login</title>
+  <meta name="description" content="SentinelAuth multi-device login — choose Admin or Attacker role.">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      height: 100vh; overflow: hidden;
+      background: #020408;
+      display: flex; flex-direction: column;
+    }
+
+    /* ── Top Brand Bar ── */
+    .brand-bar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: center;
+      padding: 18px 24px; gap: 12px;
+      background: rgba(2, 4, 8, 0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .brand-bar .logo { font-size: 1.4rem; font-weight: 800; color: #f1f5f9; letter-spacing: -0.5px; }
+    .brand-bar .tagline { font-size: 0.78rem; color: #64748b; font-weight: 400; }
+
+    /* ── Split Panels ── */
+    .panels {
+      display: flex; height: 100vh; padding-top: 64px;
+      position: relative;
+    }
+
+    .panel {
+      flex: 1;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      cursor: pointer;
+      position: relative; overflow: hidden;
+      transition: flex 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+      padding: 48px 40px;
+    }
+    .panel:hover { flex: 1.45; }
+
+    /* Admin Panel */
+    .panel-admin {
+      background: radial-gradient(ellipse at 30% 40%, #0d1f4a 0%, #060d1f 60%, #020408 100%);
+      border-right: 1px solid rgba(59,130,246,0.15);
+    }
+    .panel-admin::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 20% 50%, rgba(59,130,246,0.12) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .panel-admin:hover::before {
+      background: radial-gradient(ellipse at 20% 50%, rgba(59,130,246,0.22) 0%, transparent 65%);
+    }
+
+    /* Attacker Panel */
+    .panel-attacker {
+      background: radial-gradient(ellipse at 70% 40%, #3d0a0a 0%, #1a0505 60%, #020408 100%);
+      border-left: 1px solid rgba(244,63,94,0.15);
+    }
+    .panel-attacker::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 80% 50%, rgba(244,63,94,0.10) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .panel-attacker:hover::before {
+      background: radial-gradient(ellipse at 80% 50%, rgba(244,63,94,0.20) 0%, transparent 65%);
+    }
+
+    /* Center divider */
+    .divider {
+      width: 1px;
+      background: linear-gradient(to bottom, transparent, rgba(255,255,255,0.15), transparent);
+      align-self: stretch; flex-shrink: 0;
+    }
+
+    /* Panel content */
+    .panel-content { text-align: center; z-index: 2; position: relative; }
+
+    .panel-icon {
+      font-size: 5rem; margin-bottom: 20px;
+      filter: drop-shadow(0 0 30px rgba(59,130,246,0.4));
+      transform: scale(1);
+      transition: transform 0.4s, filter 0.4s;
+      display: block;
+    }
+    .panel-attacker .panel-icon {
+      filter: drop-shadow(0 0 30px rgba(244,63,94,0.4));
+    }
+    .panel:hover .panel-icon { transform: scale(1.15); }
+    .panel-admin:hover .panel-icon { filter: drop-shadow(0 0 50px rgba(59,130,246,0.7)); }
+    .panel-attacker:hover .panel-icon { filter: drop-shadow(0 0 50px rgba(244,63,94,0.7)); }
+
+    .panel-role {
+      font-size: 3.2rem; font-weight: 900;
+      letter-spacing: 0.12em; margin-bottom: 12px;
+      background: linear-gradient(135deg, #60a5fa, #818cf8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .panel-attacker .panel-role {
+      background: linear-gradient(135deg, #f87171, #fb923c);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+
+    .panel-desc {
+      font-size: 0.92rem; color: #64748b; line-height: 1.6; max-width: 280px;
+      transition: color 0.3s;
+    }
+    .panel:hover .panel-desc { color: #94a3b8; }
+
+    .panel-cta {
+      margin-top: 32px;
+      padding: 12px 32px;
+      border-radius: 30px;
+      font-size: 0.88rem; font-weight: 700;
+      font-family: 'Poppins', sans-serif;
+      border: 1.5px solid rgba(59,130,246,0.4);
+      color: #60a5fa;
+      background: rgba(59,130,246,0.08);
+      transition: all 0.3s;
+      letter-spacing: 0.05em;
+    }
+    .panel-attacker .panel-cta {
+      border-color: rgba(244,63,94,0.4);
+      color: #f87171;
+      background: rgba(244,63,94,0.08);
+    }
+    .panel:hover .panel-cta {
+      background: rgba(59,130,246,0.18);
+      border-color: rgba(59,130,246,0.7);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(59,130,246,0.2);
+    }
+    .panel-attacker:hover .panel-cta {
+      background: rgba(244,63,94,0.18);
+      border-color: rgba(244,63,94,0.7);
+      box-shadow: 0 8px 20px rgba(244,63,94,0.2);
+    }
+
+    /* Badge */
+    .role-badge {
+      display: inline-block;
+      padding: 4px 12px; border-radius: 4px;
+      font-size: 0.7rem; font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      margin-bottom: 16px;
+      background: rgba(59,130,246,0.15); color: #60a5fa;
+      border: 1px solid rgba(59,130,246,0.3);
+    }
+    .panel-attacker .role-badge {
+      background: rgba(244,63,94,0.15); color: #f87171;
+      border-color: rgba(244,63,94,0.3);
+    }
+
+    /* ── Modal Overlay ── */
+    .overlay {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(2, 4, 8, 0.88);
+      backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.3s;
+    }
+    .overlay.open { opacity: 1; pointer-events: all; }
+
+    .modal {
+      background: #0f172a;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 40px 44px;
+      width: 100%; max-width: 420px;
+      text-align: center;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.6);
+      transform: scale(0.94) translateY(12px);
+      transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+      position: relative;
+    }
+    .overlay.open .modal { transform: scale(1) translateY(0); }
+
+    .modal-close {
+      position: absolute; top: 16px; right: 20px;
+      font-size: 1.3rem; color: #475569; cursor: pointer;
+      background: none; border: none; font-family: inherit;
+      transition: color 0.2s;
+    }
+    .modal-close:hover { color: #cbd5e1; }
+
+    .modal-icon { font-size: 3.5rem; margin-bottom: 12px; display: block; }
+    .modal-title { font-size: 1.4rem; font-weight: 800; color: #f1f5f9; margin-bottom: 6px; }
+    .modal-sub   { font-size: 0.82rem; color: #64748b; margin-bottom: 32px; }
+
+    .field-label { font-size: 0.75rem; font-weight: 600; color: #64748b; text-align: left; display: block; margin-bottom: 6px; letter-spacing: 0.06em; text-transform: uppercase; }
+    .field-group { margin-bottom: 16px; }
+
+    .field-input {
+      width: 100%; padding: 13px 16px;
+      background: #1e293b; border: 1.5px solid #334155;
+      border-radius: 10px; color: #f1f5f9;
+      font-size: 0.95rem; font-family: 'Poppins', sans-serif;
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .field-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+    .field-input[readonly] { color: #94a3b8; cursor: default; }
+    .modal.attacker-modal .field-input:focus { border-color: #f43f5e; box-shadow: 0 0 0 3px rgba(244,63,94,0.15); }
+
+    .modal-btn {
+      width: 100%; padding: 14px;
+      border: none; border-radius: 10px;
+      font-size: 0.95rem; font-weight: 700;
+      font-family: 'Poppins', sans-serif;
+      cursor: pointer; margin-top: 8px;
+      transition: transform 0.15s, box-shadow 0.2s;
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: white;
+      box-shadow: 0 4px 14px rgba(37,99,235,0.35);
+    }
+    .modal-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(37,99,235,0.45); }
+    .modal-btn:active { transform: translateY(0); }
+    .modal.attacker-modal .modal-btn {
+      background: linear-gradient(135deg, #dc2626, #b45309);
+      box-shadow: 0 4px 14px rgba(220,38,38,0.35);
+    }
+    .modal.attacker-modal .modal-btn:hover { box-shadow: 0 8px 20px rgba(220,38,38,0.45); }
+
+    .modal-error {
+      color: #f87171; font-size: 0.82rem; margin-top: 10px;
+      min-height: 20px; font-weight: 500;
+    }
+
+    /* Hint */
+    .modal-hint {
+      margin-top: 20px;
+      padding: 12px 16px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 8px;
+      font-size: 0.75rem; color: #475569;
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1.7;
+      text-align: left;
+    }
+
+    /* Glowing grid bg */
+    .panel-grid {
+      position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(59,130,246,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59,130,246,0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: 0; transition: opacity 0.4s;
+    }
+    .panel-admin:hover .panel-grid { opacity: 1; }
+    .panel-attacker .panel-grid {
+      background-image:
+        linear-gradient(rgba(244,63,94,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(244,63,94,0.04) 1px, transparent 1px);
+    }
+    .panel-attacker:hover .panel-grid { opacity: 1; }
+
+    /* VS text in middle */
+    .vs-circle {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: 48px; height: 48px; border-radius: 50%;
+      background: #0f172a;
+      border: 1px solid rgba(255,255,255,0.1);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.72rem; font-weight: 800; color: #475569;
+      letter-spacing: 0.05em; z-index: 10;
+      font-family: 'JetBrains Mono', monospace;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Brand Bar -->
+  <div class="brand-bar">
+    <span class="logo">🛡️ SentinelAuth</span>
+    <span class="tagline">Cybersecurity Authentication Simulation — Choose Your Role</span>
+  </div>
+
+  <!-- Split Panels -->
+  <div class="panels" id="panels">
+    <!-- Admin Panel -->
+    <div class="panel panel-admin" id="adminPanel" onclick="openModal('admin')">
+      <div class="panel-grid"></div>
+      <div class="panel-content">
+        <span class="role-badge">Role: Defender</span>
+        <span class="panel-icon">🛡️</span>
+        <div class="panel-role">ADMIN</div>
+        <p class="panel-desc">You are the authenticated user. Request and submit OTPs to access the secured system.</p>
+        <div class="panel-cta">Click to Login →</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="vs-circle">VS</div>
+
+    <!-- Attacker Panel -->
+    <div class="panel panel-attacker" id="attackerPanel" onclick="openModal('attacker')">
+      <div class="panel-grid"></div>
+      <div class="panel-content">
+        <span class="role-badge">Role: Adversary</span>
+        <span class="panel-icon">💀</span>
+        <div class="panel-role">ATTACKER</div>
+        <p class="panel-desc">You are the Man-in-the-Middle. Intercept, tamper, replay, or sniff the admin's authentication flow.</p>
+        <div class="panel-cta">Click to Login →</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Overlay -->
+  <div class="overlay" id="overlay" onclick="closeModalOnBg(event)">
+    <div class="modal" id="modal">
+      <button class="modal-close" onclick="closeModal()">✕</button>
+      <span class="modal-icon" id="modalIcon">🛡️</span>
+      <div class="modal-title" id="modalTitle">Admin Login</div>
+      <p class="modal-sub" id="modalSub">Enter your credentials to access the admin panel</p>
+
+      <div class="field-group">
+        <label class="field-label">Username</label>
+        <input type="text" id="inputUser" class="field-input" readonly>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Password</label>
+        <input type="password" id="inputPass" class="field-input" placeholder="Enter password…"
+               onkeydown="if(event.key==='Enter') doLogin()">
+      </div>
+
+      <button class="modal-btn" onclick="doLogin()">🔐 Login</button>
+      <div class="modal-error" id="modalError"></div>
+
+      <div class="modal-hint" id="modalHint">
+        hint: admin123
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Credentials (demo only — server-side auth in production)
+    const CREDS = { admin: 'admin123', attacker: 'hack3r' };
+    let activeRole = null;
+
+    function openModal(role) {
+      activeRole = role;
+      const isAttacker = role === 'attacker';
+
+      document.getElementById('modal').className = 'modal' + (isAttacker ? ' attacker-modal' : '');
+      document.getElementById('modalIcon').textContent  = isAttacker ? '💀' : '🛡️';
+      document.getElementById('modalTitle').textContent = isAttacker ? 'Attacker Login' : 'Admin Login';
+      document.getElementById('modalSub').textContent   = isAttacker
+        ? 'Enter attacker credentials to launch the MITM console'
+        : 'Enter admin credentials to access the user panel';
+      document.getElementById('inputUser').value        = role;
+      document.getElementById('inputPass').value        = '';
+      document.getElementById('modalError').textContent = '';
+      document.getElementById('modalHint').textContent  = isAttacker ? 'hint: hack3r' : 'hint: admin123';
+
+      document.getElementById('overlay').classList.add('open');
+      setTimeout(() => document.getElementById('inputPass').focus(), 200);
+    }
+
+    function closeModal() {
+      document.getElementById('overlay').classList.remove('open');
+      activeRole = null;
+    }
+
+    function closeModalOnBg(e) {
+      if (e.target === document.getElementById('overlay')) closeModal();
+    }
+
+    function doLogin() {
+      const pass = document.getElementById('inputPass').value.trim();
+      const errEl = document.getElementById('modalError');
+
+      if (!pass) { errEl.textContent = 'Please enter your password.'; return; }
+      if (pass !== CREDS[activeRole]) {
+        errEl.textContent = '❌ Incorrect password. Try again.';
+        document.getElementById('inputPass').value = '';
+        document.getElementById('inputPass').focus();
+        return;
+      }
+
+      // Store role in sessionStorage for the target page
+      sessionStorage.setItem('sa_role', activeRole);
+
+      // Animate then redirect
+      errEl.textContent = '';
+      errEl.style.color = '#34d399';
+      errEl.textContent = '✅ Access granted — loading…';
+
+      document.getElementById('modal').style.transform = 'scale(1.03)';
+      setTimeout(() => {
+        window.location.href = activeRole === 'admin' ? '/admin.html' : '/attacker.html';
+      }, 600);
+    }
+
+    // Close on Escape
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+  </script>
+</body>
+</html>

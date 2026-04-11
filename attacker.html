@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SentinelAuth — Attacker Console</title>
+  <meta name="description" content="SentinelAuth Attacker: Man-in-the-Middle control panel. Intercept, tamper, replay, and analyze authentication flows.">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:      #05080f;
+      --bg2:     #080d1a;
+      --card:    #0d1526;
+      --border:  #1a2540;
+      --border2: #1e2d4a;
+      --text:    #e2e8f0;
+      --mute:    #64748b;
+      --green:   #10b981;
+      --green2:  #34d399;
+      --red:     #f43f5e;
+      --red2:    #fb7185;
+      --amber:   #f59e0b;
+      --amber2:  #fbbf24;
+      --blue:    #3b82f6;
+      --violet:  #8b5cf6;
+      --cyan:    #06b6d4;
+    }
+
+    body { font-family: 'Poppins', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ── CRT scanline overlay ── */
+    body::after {
+      content: '';
+      position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(90deg, #0a0f1e, #1a0a0a);
+      padding: 0 28px; height: 60px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid #3f0a0a;
+      box-shadow: 0 2px 20px rgba(244,63,94,0.15);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .hd-brand {
+      font-size: 1rem; font-weight: 800; color: #f1f5f9;
+      display: flex; align-items: center; gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .hd-brand .skull { font-size: 1.4rem; animation: skull-pulse 3s ease-in-out infinite; }
+    @keyframes skull-pulse { 0%,100%{filter:drop-shadow(0 0 4px rgba(244,63,94,0.4));} 50%{filter:drop-shadow(0 0 12px rgba(244,63,94,0.8));} }
+
+    .glitch {
+      position: relative; color: #f1f5f9;
+      animation: glitch 4s infinite;
+    }
+    @keyframes glitch {
+      0%,90%,100% { text-shadow: none; }
+      91% { text-shadow: -2px 0 #f43f5e; clip-path: inset(50% 0 30% 0); transform: translate(-2px); }
+      93% { text-shadow: 2px 0 #06b6d4;  clip-path: inset(20% 0 60% 0); transform: translate(2px); }
+      95% { text-shadow: none; transform: translate(0); }
+    }
+
+    .hd-badges { display: flex; gap: 8px; align-items: center; }
+    .badge { padding: 4px 12px; border-radius: 20px; font-size: 0.7rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; display: flex; align-items: center; gap: 5px; }
+    .badge-role  { background: rgba(244,63,94,0.15); color: var(--red2); border: 1px solid rgba(244,63,94,0.35); }
+    .badge-conn  { background: rgba(16,185,129,0.12); color: var(--green2); border: 1px solid rgba(16,185,129,0.3); }
+    .badge-disc  { background: rgba(100,116,139,0.12); color: var(--mute); border: 1px solid rgba(100,116,139,0.25); }
+    .badge-warn  { background: rgba(245,158,11,0.12); color: var(--amber2); border: 1px solid rgba(245,158,11,0.3); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+    .btn-logout { font-size: 0.72rem; font-weight: 600; color: var(--mute); background: none; border: 1px solid #1e293b; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-family: 'Poppins', sans-serif; transition: color 0.2s, border 0.2s; }
+    .btn-logout:hover { color: var(--text); border-color: #334155; }
+
+    /* ── Main ── */
+    main { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px; display: flex; flex-direction: column; gap: 20px; }
+
+    /* ── Card ── */
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
+    .card-title { font-size: 0.88rem; font-weight: 700; color: var(--text); border-bottom: 1px solid var(--border2); padding-bottom: 12px; margin-bottom: 18px; display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.04em; text-transform: uppercase; }
+    .card-title .ct-right { margin-left: auto; font-size: 0.7rem; color: var(--mute); }
+
+    /* ── MITM Toggle ── */
+    .mitm-toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .toggle-label { font-size: 0.95rem; font-weight: 600; color: var(--text); }
+    .toggle-sub   { font-size: 0.78rem; color: var(--mute); margin-top: 2px; }
+    .toggle-wrap  { display: flex; align-items: center; gap: 12px; }
+    .toggle-status { font-size: 0.9rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; min-width: 36px; text-align: center; }
+
+    .big-toggle { position: relative; width: 64px; height: 34px; }
+    .big-toggle input { opacity: 0; width: 0; height: 0; }
+    .big-slider { position: absolute; cursor: pointer; inset: 0; background: #1e293b; border: 1px solid #334155; transition: .4s; border-radius: 34px; }
+    .big-slider::before { position: absolute; content: ''; height: 24px; width: 24px; left: 4px; bottom: 4px; background: #64748b; transition: .4s; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.4); }
+    input:checked + .big-slider { background: rgba(244,63,94,0.2); border-color: var(--red); box-shadow: 0 0 12px rgba(244,63,94,0.3); }
+    input:checked + .big-slider::before { transform: translateX(30px); background: var(--red); box-shadow: 0 0 12px rgba(244,63,94,0.5); }
+
+    /* ── Mode Selector ── */
+    .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 0; }
+    .mode-card {
+      border: 1.5px solid var(--border2); border-radius: 10px; padding: 14px 12px;
+      cursor: pointer; transition: border-color 0.25s, background 0.25s;
+      position: relative;
+    }
+    .mode-card:hover { background: rgba(255,255,255,0.03); }
+    .mode-card.selected { border-color: var(--red); background: rgba(244,63,94,0.08); }
+    .mode-card input[type=radio] { position: absolute; opacity: 0; }
+    .mode-icon  { font-size: 1.4rem; margin-bottom: 6px; display: block; }
+    .mode-name  { font-size: 0.82rem; font-weight: 700; color: var(--text); display: block; margin-bottom: 3px; }
+    .mode-desc  { font-size: 0.7rem; color: var(--mute); line-height: 1.4; }
+    .mode-defense { font-size: 0.68rem; color: var(--green2); margin-top: 6px; display: block; font-weight: 600; }
+
+    /* ── Session Monitor ── */
+    .session-monitor { opacity: 0.3; transition: opacity 0.5s; }
+    .session-monitor.active { opacity: 1; }
+    .monitor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    .monitor-item { background: var(--bg2); border: 1px solid var(--border2); border-radius: 8px; padding: 12px 14px; }
+    .monitor-lbl { font-size: 0.65rem; font-weight: 700; color: var(--mute); letter-spacing: 0.1em; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; margin-bottom: 4px; }
+    .monitor-val { font-size: 0.82rem; font-family: 'JetBrains Mono', monospace; word-break: break-all; }
+    .otp-stolen { color: var(--red); font-size: 1.4rem; font-weight: 800; letter-spacing: 6px; }
+    .val-green  { color: var(--green2); }
+    .val-amber  { color: var(--amber2); }
+    .val-violet { color: #a78bfa; }
+    .val-red    { color: var(--red2); }
+    .val-cyan   { color: #22d3ee; }
+
+    /* Countdown bar */
+    .countdown-bar { background: var(--bg2); border: 1px solid var(--border2); border-radius: 8px; padding: 10px 14px; }
+    .cdb-label { font-size: 0.68rem; font-weight: 700; color: var(--mute); text-transform: uppercase; letter-spacing: 0.1em; font-family: 'JetBrains Mono', monospace; margin-bottom: 6px; }
+    .cdb-bar { height: 6px; background: #1e293b; border-radius: 3px; overflow: hidden; }
+    .cdb-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--green), var(--amber)); transition: width 1s linear, background 1s; }
+    .cdb-fill.low { background: linear-gradient(90deg, var(--red), var(--amber)); }
+    .cdb-time { font-size: 0.85rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--green2); margin-top: 6px; }
+
+    /* ── Payload Interceptor ── */
+    .interceptor { display: none; }
+    .interceptor.show { display: block; animation: slide-up 0.4s ease; }
+    @keyframes slide-up { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+
+    .payload-box {
+      background: #020408; border: 1px solid #1a2540; border-radius: 10px;
+      padding: 18px; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+      margin-bottom: 14px; line-height: 1.9;
+    }
+    .pb-row { display: flex; gap: 8px; align-items: baseline; }
+    .pb-key  { color: var(--mute); min-width: 80px; font-size: 0.72rem; }
+    .pb-val  { color: var(--green2); word-break: break-all; flex: 1; }
+    .pb-edit { background: transparent; border: none; border-bottom: 1px solid var(--green); color: var(--red2); font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; outline: none; flex: 1; padding: 0; }
+    .pb-edit:focus { border-color: var(--red); }
+
+    .action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (max-width:500px) { .action-grid { grid-template-columns: 1fr; } }
+
+    .act-btn {
+      padding: 12px 16px; border: none; border-radius: 9px; font-size: 0.85rem; font-weight: 700;
+      font-family: 'Poppins', sans-serif; cursor: pointer; transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+    }
+    .act-btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .act-btn:active:not(:disabled) { transform: translateY(0); }
+    .act-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .btn-forward  { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: var(--green2); }
+    .btn-forward:hover:not(:disabled)  { background: rgba(16,185,129,0.25); border-color: var(--green); }
+    .btn-tamper   { background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.35); color: var(--amber2); }
+    .btn-tamper:hover:not(:disabled)   { background: rgba(245,158,11,0.25); border-color: var(--amber); }
+    .btn-replay   { background: rgba(139,92,246,0.15); border: 1px solid rgba(139,92,246,0.35); color: #a78bfa; }
+    .btn-replay:hover:not(:disabled)   { background: rgba(139,92,246,0.25); border-color: var(--violet); }
+    .btn-block    { background: rgba(244,63,94,0.12); border: 1px solid rgba(244,63,94,0.35); color: var(--red2); }
+    .btn-block:hover:not(:disabled)    { background: rgba(244,63,94,0.22); border-color: var(--red); }
+
+    .replay-counter { margin-top: 10px; text-align: center; font-size: 0.75rem; color: var(--mute); font-family: 'JetBrains Mono', monospace; }
+    .replay-counter span { color: var(--violet); font-weight: 700; }
+
+    /* Passive countdown overlay */
+    .passive-notice { padding: 12px 16px; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.25); border-radius: 8px; margin-bottom: 12px; font-size: 0.82rem; color: #22d3ee; font-family: 'JetBrains Mono', monospace; }
+
+    /* ── Attack Log ── */
+    .attack-log {
+      background: #020408; border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;
+      max-height: 260px; overflow-y: auto; line-height: 1.8;
+    }
+    .attack-log::-webkit-scrollbar { width: 4px; }
+    .attack-log::-webkit-scrollbar-track { background: transparent; }
+    .attack-log::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 2px; }
+
+    .log-line { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
+    .log-time   { color: #334155; min-width: 80px; flex-shrink: 0; }
+    .log-event  { color: #475569; min-width: 100px; flex-shrink: 0; }
+    .log-msg    { color: #94a3b8; flex: 1; }
+    .log-msg.success { color: var(--green2); }
+    .log-msg.danger  { color: var(--red2); }
+    .log-msg.warning { color: var(--amber2); }
+    .log-msg.info    { color: #22d3ee; }
+    .log-empty { color: var(--mute); text-align: center; padding: 20px; }
+
+    /* ── Alert chip ── */
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; margin-top: 8px; }
+    .chip-red   { background: rgba(244,63,94,0.15); color: var(--red2); border: 1px solid rgba(244,63,94,0.3); }
+    .chip-green { background: rgba(16,185,129,0.15); color: var(--green2); border: 1px solid rgba(16,185,129,0.3); }
+    .chip-amber { background: rgba(245,158,11,0.15); color: var(--amber2); border: 1px solid rgba(245,158,11,0.3); }
+
+    /* ── Result flash ── */
+    .result-flash { display: none; padding: 14px 18px; border-radius: 10px; font-size: 0.85rem; font-weight: 600; margin-top: 12px; line-height: 1.5; }
+    .result-flash.show { display: block; animation: flash-in 0.4s ease; }
+    @keyframes flash-in { from{opacity:0;transform:scale(0.97);} to{opacity:1;transform:scale(1);} }
+    .rf-success { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); color: var(--green2); }
+    .rf-danger  { background: rgba(244,63,94,0.1); border: 1px solid rgba(244,63,94,0.3); color: var(--red2); }
+    .rf-warning { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); color: var(--amber2); }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="hd-brand">
+      <span class="skull">💀</span>
+      <span class="glitch">ATTACKER CONSOLE</span>
+      <span style="color:#3f0a0a;font-weight:400;">/ SentinelAuth</span>
+    </div>
+    <div class="hd-badges">
+      <div class="badge badge-role"><div class="dot"></div> MITM</div>
+      <div class="badge badge-disc" id="connBadge"><div class="dot"></div> Connecting…</div>
+      <div class="badge badge-disc" id="peerBadge"><div class="dot"></div> Admin: Offline</div>
+    </div>
+    <button class="btn-logout" onclick="logout()">← Exit</button>
+  </header>
+
+  <main>
+
+    <!-- ── MITM Control Panel ── -->
+    <div class="card" style="border-color:#3f0a0a;">
+      <div class="card-title">⚔️ MITM Control Center <span class="ct-right" id="mitmStatusChip">STATUS: INACTIVE</span></div>
+
+      <div class="mitm-toggle-row">
+        <div>
+          <div class="toggle-label">Network Interception</div>
+          <div class="toggle-sub">Toggle to intercept admin's authentication packets</div>
+        </div>
+        <div class="toggle-wrap">
+          <span class="toggle-status" id="toggleLabel" style="color:var(--mute);">OFF</span>
+          <label class="big-toggle">
+            <input type="checkbox" id="mitmToggle">
+            <span class="big-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="mode-grid" id="modeGrid">
+        <label class="mode-card selected" id="mc-passive">
+          <input type="radio" name="mode" value="passive" checked onchange="handleModeChange()">
+          <span class="mode-icon">👁️</span>
+          <span class="mode-name">Passive Sniff</span>
+          <span class="mode-desc">Silently inspect payload. Auto-forwarded after 2s.</span>
+          <span class="mode-defense">Defense: None (read-only)</span>
+        </label>
+        <label class="mode-card" id="mc-tamper">
+          <input type="radio" name="mode" value="tamper" onchange="handleModeChange()">
+          <span class="mode-icon">✏️</span>
+          <span class="mode-name">Tamper</span>
+          <span class="mode-desc">Modify OTP before forwarding. HMAC will fail.</span>
+          <span class="mode-defense">Defense: HMAC-SHA256</span>
+        </label>
+        <label class="mode-card" id="mc-replay">
+          <input type="radio" name="mode" value="replay" onchange="handleModeChange()">
+          <span class="mode-icon">🔁</span>
+          <span class="mode-name">Replay</span>
+          <span class="mode-desc">Cache & replay payload. Steal session first!</span>
+          <span class="mode-defense">Defense: Nonce tracking</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- ── Session Monitor ── -->
+    <div class="card" id="sessionCard">
+      <div class="card-title">📡 Live Session Monitor <span class="ct-right" id="sessionStatus">WAITING FOR ADMIN…</span></div>
+
+      <div class="session-monitor" id="sessionMonitor">
+        <div class="monitor-grid">
+          <div class="monitor-item" style="grid-column:1/-1;">
+            <div class="monitor-lbl">🔴 Intercepted OTP (cleartext — admin's secret code)</div>
+            <div class="monitor-val otp-stolen" id="monOtp">——————</div>
+          </div>
+          <div class="monitor-item">
+            <div class="monitor-lbl">Nonce</div>
+            <div class="monitor-val val-cyan" id="monNonce">—</div>
+          </div>
+          <div class="monitor-item">
+            <div class="monitor-lbl">HMAC Signature</div>
+            <div class="monitor-val val-violet" id="monSig">—</div>
+          </div>
+          <div class="monitor-item">
+            <div class="monitor-lbl">SHA-256 Hash (stored on server)</div>
+            <div class="monitor-val val-amber" id="monHash">—</div>
+          </div>
+          <div class="monitor-item">
+            <div class="monitor-lbl">Salt</div>
+            <div class="monitor-val val-green" id="monSalt">—</div>
+          </div>
+        </div>
+
+        <div class="countdown-bar">
+          <div class="cdb-label">⏱ Session Expiry Countdown</div>
+          <div class="cdb-bar"><div class="cdb-fill" id="cdbFill" style="width:100%;"></div></div>
+          <div class="cdb-time" id="cdbTime">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Payload Interceptor ── -->
+    <div class="card interceptor" id="interceptorCard" style="border-color:rgba(244,63,94,0.4);">
+      <div class="card-title" style="color:var(--red2);">🚨 Payload Interceptor — Admin Submitted! <span class="ct-right" id="interceptMode"></span></div>
+
+      <!-- PASSIVE MODE VIEW -->
+      <div id="viewPassive" style="display:none;">
+        <div class="passive-notice" id="passiveCountdown">👁️ SNIFFING — Auto-forwarding payload in <strong id="passiveTimer">2</strong>s…</div>
+        <div class="payload-box" id="passivePayload"></div>
+        <div class="action-grid">
+          <button class="act-btn btn-forward" onclick="doForward()">↗ Forward Now</button>
+          <button class="act-btn btn-block" onclick="doBlock()">🚫 Drop Packet</button>
+        </div>
+      </div>
+
+      <!-- TAMPER MODE VIEW -->
+      <div id="viewTamper" style="display:none;">
+        <p style="font-size:0.78rem;color:var(--mute);margin-bottom:12px;font-family:'JetBrains Mono',monospace;">
+          ⚡ Edit the OTP below. The HMAC was computed for the <span style="color:var(--red2);">original OTP</span> — changing it will cause HMAC mismatch on server.
+        </p>
+        <div class="payload-box" id="tamperPayload"></div>
+        <div class="action-grid">
+          <button class="act-btn btn-tamper" onclick="doTamper()">✏️ Forward Tampered</button>
+          <button class="act-btn btn-forward" onclick="doForward()">↗ Forward Original</button>
+          <button class="act-btn btn-block" onclick="doBlock()">🚫 Drop Packet</button>
+          <div></div>
+        </div>
+      </div>
+
+      <!-- REPLAY MODE VIEW -->
+      <div id="viewReplay" style="display:none;">
+        <p style="font-size:0.78rem;color:var(--mute);margin-bottom:12px;font-family:'JetBrains Mono',monospace;">
+          🔁 Payload cached. <span style="color:var(--violet);">Launch replay first</span> to consume the nonce — then forward original to lock admin out!
+        </p>
+        <div class="payload-box" id="replayPayload"></div>
+        <div class="action-grid">
+          <button class="act-btn btn-replay" onclick="doReplay()" id="btnReplay">🔁 Launch Replay Attack</button>
+          <button class="act-btn btn-forward" onclick="doForward()" id="btnForwardReplay">↗ Forward Original</button>
+          <button class="act-btn btn-block" onclick="doBlock()">🚫 Drop Packet</button>
+          <div></div>
+        </div>
+        <div class="replay-counter">Replay attempts: <span id="replayCnt">0</span></div>
+      </div>
+
+      <!-- Result flash -->
+      <div class="result-flash rf-success" id="resultFlash"></div>
+    </div>
+
+    <!-- ── Attack Log ── -->
+    <div class="card">
+      <div class="card-title">📟 Attack Log <span class="ct-right"><button onclick="clearLog()" style="background:none;border:1px solid #1e293b;color:var(--mute);font-size:0.65rem;padding:3px 8px;border-radius:4px;cursor:pointer;font-family:'Poppins',sans-serif;">Clear</button></span></div>
+      <div class="attack-log" id="attackLog">
+        <div class="log-empty">[ No events logged yet — waiting for activity… ]</div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // ── Auth Guard ──────────────────────────────────────────────────────────
+    const role = sessionStorage.getItem('sa_role');
+    if (role !== 'attacker') { window.location.href = '/login.html'; }
+
+    // ── WebSocket ────────────────────────────────────────────────────────────
+    const WS_URL = `ws://${window.location.host}`;
+    let ws, reconnectTimer;
+
+    // ── State ────────────────────────────────────────────────────────────────
+    let mitmOn         = false;
+    let currentMode    = 'passive';
+    let capturedPayload = null;   // {otp, nonce, salt, hmacSig}
+    let replayCount    = 0;
+    let sessionExpiry  = 0;
+    let sessionTimer   = null;
+    let passiveTimerId = null;
+
+    // ── Connect & Register ───────────────────────────────────────────────────
+    function connect() {
+      ws = new WebSocket(WS_URL);
+      ws.onopen  = () => { clearTimeout(reconnectTimer); ws.send(JSON.stringify({ type: 'register', role: 'attacker' })); };
+      ws.onclose = () => { updateConnBadge(false); reconnectTimer = setTimeout(connect, 2500); };
+      ws.onerror = () => ws.close();
+      ws.onmessage = (e) => handleMessage(JSON.parse(e.data));
+    }
+    function send(data) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data)); }
+
+    // ── Message Handler ──────────────────────────────────────────────────────
+    function handleMessage(msg) {
+      switch (msg.type) {
+
+        case 'registered': {
+          updateConnBadge(true);
+          mitmOn = msg.mitm.active; currentMode = msg.mitm.mode || 'passive';
+          syncToggleUI();
+          const adminOnline = msg.connectedRoles.includes('admin');
+          updatePeerBadge(adminOnline);
+          addLog('SYS', 'Attacker console initialized', 'info');
+          break;
+        }
+
+        case 'peer_connected':
+          if (msg.role === 'admin') { updatePeerBadge(true); addLog('NET', 'Admin device connected to network', 'warning'); }
+          break;
+
+        case 'peer_disconnected':
+          if (msg.role === 'admin') { updatePeerBadge(false); resetSessionMonitor(); hideInterceptor(); addLog('NET', 'Admin device disconnected', 'info'); }
+          break;
+
+        case 'session_created': {
+          // Admin requested an OTP — we can see it!
+          capturedPayload = { otp: msg.otp, nonce: msg.nonce, salt: msg.salt, hmacSig: msg.signature };
+          sessionExpiry   = msg.expiry;
+          showSessionMonitor(msg);
+          addLog('SNIFF', `OTP acquired: ${msg.otp} · Nonce: ${msg.nonce.substring(0,12)}…`, 'danger');
+          break;
+        }
+
+        case 'payload_intercepted': {
+          clearTimeout(passiveTimerId);
+          capturedPayload = msg.payload;
+          replayCount = 0;
+          document.getElementById('replayCnt').textContent = '0';
+          showInterceptor(msg.mode, msg.payload);
+          addLog('INTERCEPT', `Payload captured · Mode: ${msg.mode.toUpperCase()}`, 'danger');
+          break;
+        }
+
+        case 'payload_auto_forwarded': {
+          addLog('AUTO', 'Payload auto-forwarded (passive mode)', 'info');
+          setTimeout(hideInterceptor, 1000);
+          break;
+        }
+
+        case 'action_executed': {
+          addLog('ACTION', `Executed: ${msg.action.toUpperCase()}`, 'warning');
+          if (msg.action !== 'replay') setTimeout(hideInterceptor, 800);
+          break;
+        }
+
+        case 'verification_result': {
+          const r = msg.result;
+          const rfMap = { success: 'rf-success', replay_success: 'rf-danger', tamper_blocked: 'rf-danger', replay_blocked: 'rf-warning', wrong_otp: 'rf-warning', expired: 'rf-warning', blocked: 'rf-danger' };
+          showResultFlash(rfMap[r.status] || 'rf-warning', r.reason);
+
+          const logClass = ['success','replay_success'].includes(r.status) && r.status !== 'replay_blocked' ? 'success' : r.tag === 'danger' ? 'danger' : 'warning';
+          addLog('RESULT', r.reason, logClass);
+
+          if (r.status === 'success' || r.status === 'replay_success') {
+            resetSessionMonitor();
+          }
+          break;
+        }
+
+        case 'event_log': {
+          const cls = msg.status === 'danger' ? 'danger' : msg.status === 'success' ? 'success' : 'info';
+          addLog(msg.event, msg.message, cls);
+          break;
+        }
+      }
+    }
+
+    // ── MITM Toggle ──────────────────────────────────────────────────────────
+    document.getElementById('mitmToggle').addEventListener('change', (e) => {
+      mitmOn = e.target.checked;
+      send({ type: 'mitm_config', active: mitmOn, mode: currentMode });
+      syncToggleUI();
+      if (!mitmOn) { hideInterceptor(); }
+    });
+
+    function handleModeChange() {
+      const sel = document.querySelector('input[name=mode]:checked').value;
+      currentMode = sel;
+      document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('selected'));
+      document.getElementById('mc-' + sel).classList.add('selected');
+      if (mitmOn) send({ type: 'mitm_config', active: true, mode: sel });
+    }
+
+    function syncToggleUI() {
+      const lbl = document.getElementById('toggleLabel');
+      const chip = document.getElementById('mitmStatusChip');
+      lbl.textContent  = mitmOn ? 'ON'  : 'OFF';
+      lbl.style.color  = mitmOn ? 'var(--red)' : 'var(--mute)';
+      chip.textContent = mitmOn ? `STATUS: ACTIVE · ${currentMode.toUpperCase()}` : 'STATUS: INACTIVE';
+      chip.style.color = mitmOn ? 'var(--red2)' : 'var(--mute)';
+    }
+
+    // ── Session Monitor ──────────────────────────────────────────────────────
+    function showSessionMonitor(data) {
+      document.getElementById('sessionMonitor').classList.add('active');
+      document.getElementById('sessionStatus').textContent = '🔴 LIVE';
+      document.getElementById('monOtp').textContent   = data.otp;
+      document.getElementById('monNonce').textContent  = data.nonce;
+      document.getElementById('monSig').textContent    = shortHash(data.signature);
+      document.getElementById('monHash').textContent   = shortHash(data.otpHash);
+      document.getElementById('monSalt').textContent   = data.salt;
+
+      // Countdown
+      clearInterval(sessionTimer);
+      sessionTimer = setInterval(() => {
+        const left = Math.max(0, Math.ceil((data.expiry - Date.now()) / 1000));
+        const pct  = (left / 30) * 100;
+        document.getElementById('cdbFill').style.width   = pct + '%';
+        document.getElementById('cdbFill').className     = 'cdb-fill' + (left <= 10 ? ' low' : '');
+        document.getElementById('cdbTime').textContent   = left > 0 ? left + 's remaining' : 'EXPIRED';
+        document.getElementById('cdbTime').style.color   = left <= 10 ? 'var(--red2)' : 'var(--green2)';
+        if (left <= 0) clearInterval(sessionTimer);
+      }, 500);
+    }
+
+    function resetSessionMonitor() {
+      document.getElementById('sessionMonitor').classList.remove('active');
+      document.getElementById('sessionStatus').textContent = 'WAITING FOR ADMIN…';
+      ['monOtp','monNonce','monSig','monHash','monSalt'].forEach(id => {
+        const el = document.getElementById(id);
+        el.textContent = id === 'monOtp' ? '——————' : '—';
+      });
+      document.getElementById('cdbTime').textContent  = '—';
+      document.getElementById('cdbFill').style.width  = '100%';
+      clearInterval(sessionTimer);
+    }
+
+    // ── Interceptor ──────────────────────────────────────────────────────────
+    function showInterceptor(mode, payload) {
+      const card = document.getElementById('interceptorCard');
+      card.classList.add('show');
+      document.getElementById('interceptMode').textContent = mode.toUpperCase();
+      clearResultFlash();
+
+      // Hide all sub-views
+      ['viewPassive','viewTamper','viewReplay'].forEach(id => document.getElementById(id).style.display = 'none');
+
+      const pBox = renderPayload(payload);
+
+      if (mode === 'passive') {
+        document.getElementById('viewPassive').style.display = 'block';
+        document.getElementById('passivePayload').innerHTML  = pBox;
+        startPassiveCountdown(payload);
+      } else if (mode === 'tamper') {
+        document.getElementById('viewTamper').style.display = 'block';
+        document.getElementById('tamperPayload').innerHTML  =
+          `<div class="pb-row"><span class="pb-key">otp</span><input class="pb-edit" id="editOtp" value="${payload.otp}" maxlength="6" title="Edit OTP to inject"></div>` +
+          `<div class="pb-row"><span class="pb-key">nonce</span><span class="pb-val">${payload.nonce}</span></div>` +
+          `<div class="pb-row"><span class="pb-key">hmac_sig</span><span class="pb-val" style="color:var(--mute);">${shortHash(payload.hmacSig)} <span style="color:var(--red2);font-size:0.68rem;">(original — will mismatch!)</span></span></div>` +
+          `<div class="pb-row"><span class="pb-key">salt</span><span class="pb-val">${payload.salt}</span></div>`;
+      } else if (mode === 'replay') {
+        document.getElementById('viewReplay').style.display = 'block';
+        document.getElementById('replayPayload').innerHTML  = pBox;
+        document.getElementById('btnReplay').disabled = false;
+        document.getElementById('btnForwardReplay').disabled = false;
+      }
+    }
+
+    function renderPayload(p) {
+      return `<div class="pb-row"><span class="pb-key">otp</span><span class="pb-val val-red">${p.otp}</span></div>` +
+             `<div class="pb-row"><span class="pb-key">nonce</span><span class="pb-val val-cyan">${p.nonce}</span></div>` +
+             `<div class="pb-row"><span class="pb-key">hmac_sig</span><span class="pb-val val-violet">${shortHash(p.hmacSig)}</span></div>` +
+             `<div class="pb-row"><span class="pb-key">salt</span><span class="pb-val val-green">${p.salt}</span></div>`;
+    }
+
+    function hideInterceptor() {
+      document.getElementById('interceptorCard').classList.remove('show');
+      clearTimeout(passiveTimerId);
+    }
+
+    function startPassiveCountdown(payload) {
+      let t = 2;
+      document.getElementById('passiveTimer').textContent = t;
+      passiveTimerId = setInterval(() => {
+        t--;
+        document.getElementById('passiveTimer').textContent = t;
+        if (t <= 0) {
+          clearInterval(passiveTimerId);
+          document.getElementById('passiveCountdown').textContent = '↗ Forwarding to server…';
+        }
+      }, 1000);
+    }
+
+    // ── Attack Actions ────────────────────────────────────────────────────────
+    function doForward() {
+      clearTimeout(passiveTimerId);
+      send({ type: 'mitm_action', action: 'forward' });
+      hideInterceptor();
+    }
+
+    function doTamper() {
+      const editEl = document.getElementById('editOtp');
+      if (!editEl) return;
+      const modifiedOtp = editEl.value.trim();
+      if (!/^\d{6}$/.test(modifiedOtp)) { alert('OTP must be exactly 6 digits.'); return; }
+      send({ type: 'mitm_action', action: 'tamper', modifiedOtp });
+      hideInterceptor();
+    }
+
+    function doReplay() {
+      if (!capturedPayload) return;
+      replayCount++;
+      document.getElementById('replayCnt').textContent = replayCount;
+      send({ type: 'mitm_action', action: 'replay', payload: capturedPayload });
+      addLog('REPLAY', `Replay attempt #${replayCount} fired`, 'warning');
+    }
+
+    function doBlock() {
+      clearTimeout(passiveTimerId);
+      send({ type: 'mitm_action', action: 'block' });
+      hideInterceptor();
+      addLog('BLOCK', 'Payload dropped — admin submission destroyed', 'danger');
+    }
+
+    // ── Result Flash ─────────────────────────────────────────────────────────
+    function showResultFlash(cls, msg) {
+      const el = document.getElementById('resultFlash');
+      el.className = 'result-flash show ' + cls;
+      el.textContent = msg;
+    }
+    function clearResultFlash() {
+      const el = document.getElementById('resultFlash');
+      el.className = 'result-flash';
+      el.textContent = '';
+    }
+
+    // ── Attack Log ───────────────────────────────────────────────────────────
+    function addLog(event, msg, cls = 'info') {
+      const log = document.getElementById('attackLog');
+      const empty = log.querySelector('.log-empty');
+      if (empty) empty.remove();
+
+      const line = document.createElement('div');
+      line.className = 'log-line';
+      line.innerHTML = `<span class="log-time">${new Date().toLocaleTimeString()}</span><span class="log-event">[${event}]</span><span class="log-msg ${cls}">${msg}</span>`;
+      log.insertBefore(line, log.firstChild);
+    }
+
+    function clearLog() {
+      document.getElementById('attackLog').innerHTML = '<div class="log-empty">[ Log cleared ]</div>';
+    }
+
+    // ── Badges ───────────────────────────────────────────────────────────────
+    function updateConnBadge(online) {
+      const el = document.getElementById('connBadge');
+      el.className = online ? 'badge badge-conn' : 'badge badge-disc';
+      el.innerHTML = `<div class="dot"></div> ${online ? 'Server: Online' : 'Reconnecting…'}`;
+    }
+    function updatePeerBadge(online) {
+      const el = document.getElementById('peerBadge');
+      el.className = online ? 'badge badge-warn' : 'badge badge-disc';
+      el.innerHTML = `<div class="dot"></div> Admin: ${online ? 'Online 🎯' : 'Offline'}`;
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+    function shortHash(h) { return h ? h.substring(0, 12) + '…' + h.slice(-6) : '—'; }
+    function logout() { sessionStorage.removeItem('sa_role'); window.location.href = '/login.html'; }
+
+    // ── Start ────────────────────────────────────────────────────────────────
+    connect();
+  </script>
+</body>
+</html>
