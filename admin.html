@@ -103,6 +103,7 @@
       <div class="badge badge-role"><div class="dot"></div> ADMIN</div>
       <div class="badge badge-conn" id="connBadge"><div class="dot"></div> Connecting…</div>
       <div class="badge badge-disc" id="peerBadge"><div class="dot"></div> Attacker: Offline</div>
+      <div class="badge badge-disc" id="serverBadge"><div class="dot"></div> Server: Offline</div>
     </div>
     <div class="hd-right">
       <a href="flowchart.html" target="_blank" style="font-size:.75rem;color:#475569;text-decoration:none;">📊 Flowchart</a>
@@ -112,6 +113,9 @@
 
   <div class="mode-notice" id="modeNotice">
     💻 <strong>Browser Tab Mode</strong> — Open <strong>attacker.html</strong> in another tab in this same browser to simulate cross-role communication.
+  </div>
+  <div class="mode-notice" id="multiDeviceNotice" style="background:linear-gradient(135deg,#0c1a2e,#0d200a);border-bottom:1px solid rgba(16,185,129,.25);color:#34d399;">
+    📱 <strong>Multi-Device Mode</strong> — Connected via WebSocket from <span id="deviceIp">your device</span> — all three devices syncing in real time.
   </div>
   <div class="mitm-banner" id="mitmBanner">
     <div class="mitm-pulse"></div>
@@ -243,9 +247,11 @@ function switchToBC() {
   bc = new BroadcastChannel(BC_CHANNEL);
   bc.onmessage = e => {
     const m = e.data;
-    if (m.type === 'mitm_config')  { bcMitmActive = m.active; if (m.mode) bcMitmMode = m.mode; handleMessage({type:'mitm_status_update', mitm:{active:bcMitmActive,mode:bcMitmMode}}); return; }
-    if (m.type === 'mitm_action')  { bcHandleAction(m); return; }
+    if (m.type === 'mitm_config')   { bcMitmActive = m.active; if (m.mode) bcMitmMode = m.mode; handleMessage({type:'mitm_status_update', mitm:{active:bcMitmActive,mode:bcMitmMode}}); return; }
+    if (m.type === 'mitm_action')   { bcHandleAction(m); return; }
+    if (m.type === 'server_action') { bcHandleServerAction(m); return; }
     if (m.type === 'heartbeat' && m.role === 'attacker') updatePeerBadge(true);
+    else if (m.type === 'heartbeat' && m.role === 'server') updateServerBadge(true);
     else handleMessage(m);
   };
   updateConnBadge(true);
@@ -257,21 +263,33 @@ function switchToBC() {
   setInterval(() => bcPost({type:'heartbeat', role:'admin'}), 3000);
 }
 
+let wsRetries = 0;
 function initTransport() {
   if (!useBC) {
     // ── WebSocket Mode ──
     try {
       ws = new WebSocket(`ws://${window.location.host}`);
-      ws.onopen = () => { wsFailures = 0; wsSend({type:'register', role:'admin'}); };
+      ws.onopen = () => {
+        wsFailures = 0; wsRetries = 0;
+        wsSend({type:'register', role:'admin'});
+        // Show multi-device banner when on a real network IP
+        if (!['localhost','127.0.0.1'].includes(window.location.hostname)) {
+          document.getElementById('multiDeviceNotice').classList.add('show');
+          document.getElementById('deviceIp').textContent = window.location.hostname;
+        }
+      };
       ws.onclose = () => {
-        wsFailures++;
+        wsFailures++; wsRetries++;
         updateConnBadge(false);
-        if (wsFailures >= 3) {
-          // WS keeps failing — switch to BroadcastChannel so the UI works
-          console.warn('WS failed 3 times — switching to BroadcastChannel mode');
+        // Only fall back to BC if on localhost and WS keeps failing;
+        // On a real network IP, always keep retrying WS (don't fall to BC)
+        const onRealDevice = !['localhost','127.0.0.1'].includes(window.location.hostname);
+        if (!onRealDevice && wsFailures >= 3) {
+          console.warn('WS failed 3 times on localhost — switching to BroadcastChannel mode');
           switchToBC();
         } else {
-          setTimeout(initTransport, 2500);
+          const delay = Math.min(500 * wsRetries, 5000);
+          setTimeout(initTransport, delay);
         }
       };
       ws.onerror = () => ws.close();
@@ -334,6 +352,13 @@ function bcHandleAction(m) {
   }
 }
 
+function bcHandleServerAction(m) {
+  switch(m.action) {
+    case 'drop':             { bcPending=null; handleMessage({type:'payload_blocked_by_attacker'}); bcPost({type:'payload_blocked_by_attacker'}); break; }
+    case 'resend_otp':       { bcPending=null; bcRequestOTP(); break; }
+  }
+}
+
 function bcVerify(payload, source) {
   const {otp, nonce, salt, hmacSig} = payload;
   const session = bcSession;
@@ -381,8 +406,16 @@ function handleMessage(msg) {
       if (msg.mitm?.active) showMitmBanner(msg.mitm);
       break;
     }
-    case 'peer_connected': { if (msg.role==='attacker') updatePeerBadge(true); break; }
-    case 'peer_disconnected': { if (msg.role==='attacker') { updatePeerBadge(false); hideMitmBanner(); } break; }
+    case 'peer_connected': {
+      if (msg.role==='attacker') updatePeerBadge(true);
+      if (msg.role==='server') updateServerBadge(true);
+      break;
+    }
+    case 'peer_disconnected': {
+      if (msg.role==='attacker') { updatePeerBadge(false); hideMitmBanner(); }
+      if (msg.role==='server') updateServerBadge(false);
+      break;
+    }
 
     case 'otp_issued': {
       sessionData = {nonce:msg.nonce, salt:msg.salt, hmacSig:msg.signature, expiry:msg.expiry};
@@ -508,6 +541,12 @@ function updatePeerBadge(online) {
   const el=document.getElementById('peerBadge');
   el.className=online?'badge badge-peer':'badge badge-disc';
   el.innerHTML=`<div class="dot"></div> Attacker: ${online?'Online ⚠️':'Offline'}`;
+}
+function updateServerBadge(online) {
+  const el=document.getElementById('serverBadge');
+  if(!el) return;
+  el.className=online?'badge badge-conn':'badge badge-disc';
+  el.innerHTML=`<div class="dot"></div> Server: ${online?'Online 🖥️':'Offline'}`;
 }
 function showMitmBanner(mitm) { mitmBanner.classList.add('show'); document.getElementById('mitmModeLabel').textContent=(mitm.mode||'').toUpperCase(); }
 function hideMitmBanner() { mitmBanner.classList.remove('show'); }

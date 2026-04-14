@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SentinelAuth — Server Control Panel</title>
+  <meta name="description" content="SentinelAuth Server Control Panel — monitor attacks and control intercepted authentication packets in real time.">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#05080f; --bg2:#080d1a; --card:#0d1526; --border:#111111; --border2:#1e2d4a;
+      --text:#e2e8f0; --mute:#64748b;
+      --cyan:#06b6d4; --cyan2:#22d3ee; --cyan3:#0e7490;
+      --green:#10b981; --green2:#34d399;
+      --red:#f43f5e; --red2:#fb7185;
+      --amber:#f59e0b; --amber2:#fbbf24;
+      --violet:#8b5cf6; --violet2:#a78bfa;
+    }
+    body { font-family:'Poppins',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+    body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:9999;
+      background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.03) 2px,rgba(0,0,0,.03) 4px); }
+
+    /* ── Header ── */
+    header { background:linear-gradient(90deg,#020a14,#031928); padding:0 28px; height:60px;
+      display:flex; align-items:center; justify-content:space-between;
+      border-bottom:1px solid var(--cyan3); box-shadow:0 2px 24px rgba(6,182,212,.12);
+      position:sticky; top:0; z-index:100; }
+    .hd-brand { font-size:1rem; font-weight:800; color:#f1f5f9; display:flex; align-items:center; gap:10px; font-family:'JetBrains Mono',monospace; }
+    .hd-icon  { font-size:1.4rem; animation:icon-glow 3s ease-in-out infinite; }
+    @keyframes icon-glow { 0%,100%{filter:drop-shadow(0 0 4px rgba(6,182,212,.5));}50%{filter:drop-shadow(0 0 16px rgba(6,182,212,1));} }
+    .hd-badges { display:flex; gap:8px; align-items:center; }
+    .badge { padding:4px 12px; border-radius:20px; font-size:.7rem; font-weight:700; font-family:'JetBrains Mono',monospace; display:flex; align-items:center; gap:5px; }
+    .badge-role   { background:rgba(6,182,212,.15);  color:var(--cyan2);  border:1px solid rgba(6,182,212,.35); }
+    .badge-conn   { background:rgba(16,185,129,.12); color:var(--green2); border:1px solid rgba(16,185,129,.3); }
+    .badge-disc   { background:rgba(100,116,139,.12);color:var(--mute);   border:1px solid rgba(100,116,139,.25); }
+    .badge-warn   { background:rgba(245,158,11,.12); color:var(--amber2); border:1px solid rgba(245,158,11,.3); }
+    .badge-danger { background:rgba(244,63,94,.12);  color:var(--red2);   border:1px solid rgba(244,63,94,.3); }
+    .dot { width:7px; height:7px; border-radius:50%; background:currentColor; }
+    .btn-logout { font-size:.72rem; font-weight:600; color:var(--mute); background:none; border:1px solid #1e293b; border-radius:6px; padding:5px 12px; cursor:pointer; font-family:'Poppins',sans-serif; transition:color .2s,border .2s; }
+    .btn-logout:hover { color:var(--text); border-color:#334155; }
+
+    /* ── Banners ── */
+    .mode-notice { background:linear-gradient(135deg,#020e1a,#0a1c2e); border-bottom:1px solid rgba(6,182,212,.2); padding:8px 28px; display:none; align-items:center; gap:10px; font-size:.78rem; color:var(--cyan2); }
+    .mode-notice.show { display:flex; }
+    .mitm-banner { background:linear-gradient(135deg,#450a0a,#7f1d1d); border-bottom:2px solid #dc2626; padding:10px 28px; display:none; align-items:center; gap:12px; font-size:.85rem; color:#fca5a5; }
+    .mitm-banner.show { display:flex; }
+    .mitm-pulse { width:10px; height:10px; border-radius:50%; background:#ef4444; flex-shrink:0; animation:pulse 1.4s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.5);}50%{box-shadow:0 0 0 8px rgba(239,68,68,0);} }
+
+    /* ── Layout ── */
+    main { max-width:920px; margin:0 auto; padding:28px 20px 60px; display:flex; flex-direction:column; gap:20px; }
+
+    /* ── Cards ── */
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:22px; }
+    .card-title { font-size:.88rem; font-weight:700; color:var(--text); border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:18px; display:flex; align-items:center; gap:8px; font-family:'JetBrains Mono',monospace; letter-spacing:.04em; text-transform:uppercase; }
+    .ct-right { margin-left:auto; font-size:.7rem; color:var(--mute); }
+
+    /* ── Stats Grid ── */
+    .stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+    .stat-card { background:var(--bg2); border:1px solid var(--border); border-radius:12px; padding:18px 14px; text-align:center; transition:border-color .3s,transform .2s; }
+    .stat-card:hover { border-color:#1e3a4a; transform:translateY(-2px); }
+    .stat-icon { font-size:1.5rem; display:block; margin-bottom:8px; }
+    .stat-val  { font-size:2rem; font-weight:800; font-family:'JetBrains Mono',monospace; color:var(--cyan2); line-height:1; }
+    .stat-lbl  { font-size:.67rem; color:var(--mute); margin-top:6px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; }
+
+    /* ── Network Monitor ── */
+    .status-monitor { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+    .sm-item { background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:12px 14px; }
+    .sm-lbl  { font-size:.65rem; font-weight:700; color:var(--mute); letter-spacing:.1em; text-transform:uppercase; font-family:'JetBrains Mono',monospace; margin-bottom:5px; }
+    .sm-val  { font-size:.82rem; font-family:'JetBrains Mono',monospace; }
+    .v-green { color:var(--green2); } .v-red { color:var(--red2); } .v-amber { color:var(--amber2); }
+    .v-cyan  { color:var(--cyan2); } .v-mute { color:var(--mute); }
+
+    /* ── Alert Zone ── */
+    .alert-zone { display:flex; flex-direction:column; gap:8px; }
+    .alert-placeholder { color:var(--mute); font-size:.8rem; font-family:'JetBrains Mono',monospace; text-align:center; padding:18px; }
+    .alert-item { display:flex; align-items:center; gap:12px; padding:13px 16px; border-radius:10px; font-size:.83rem; font-weight:600; animation:alert-slide .35s ease; position:relative; padding-left:20px; }
+    .alert-item::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; border-radius:10px 0 0 10px; background:currentColor; opacity:.7; }
+    @keyframes alert-slide { from{opacity:0;transform:translateX(-16px);}to{opacity:1;transform:translateX(0);} }
+    .al-danger  { background:rgba(244,63,94,.1);  border:1px solid rgba(244,63,94,.3);  color:var(--red2); }
+    .al-warning { background:rgba(245,158,11,.1); border:1px solid rgba(245,158,11,.3); color:var(--amber2); }
+    .al-info    { background:rgba(6,182,212,.08); border:1px solid rgba(6,182,212,.25); color:var(--cyan2); }
+    .alert-dismiss { margin-left:auto; background:none; border:none; color:currentColor; opacity:.4; cursor:pointer; font-size:1rem; padding:2px 6px; flex-shrink:0; border-radius:4px; transition:opacity .2s; }
+    .alert-dismiss:hover { opacity:1; }
+    .alert-ts { font-size:.67rem; opacity:.55; font-family:'JetBrains Mono',monospace; flex-shrink:0; white-space:nowrap; }
+
+    /* ── Interceptor ── */
+    .interceptor { display:none; }
+    .interceptor.show { display:block; animation:slide-up .4s ease; }
+    @keyframes slide-up { from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:translateY(0);} }
+    .payload-box { background:#020408; border:1px solid var(--border); border-radius:10px; padding:18px; font-family:'JetBrains Mono',monospace; font-size:.8rem; margin-bottom:14px; line-height:2; }
+    .pb-row { display:flex; gap:8px; align-items:baseline; }
+    .pb-key { color:var(--mute); min-width:90px; font-size:.72rem; }
+    .pb-val { word-break:break-all; flex:1; }
+    .tamper-row { display:flex; align-items:center; gap:12px; margin-bottom:14px; padding:12px 14px; background:rgba(245,158,11,.07); border:1px solid rgba(245,158,11,.25); border-radius:8px; }
+    .tamper-lbl   { font-size:.75rem; color:var(--amber2); font-family:'JetBrains Mono',monospace; flex-shrink:0; }
+    .tamper-input { background:#020408; border:1px solid rgba(245,158,11,.4); color:var(--amber2); font-family:'JetBrains Mono',monospace; font-size:.9rem; font-weight:700; padding:6px 12px; border-radius:6px; outline:none; width:120px; letter-spacing:4px; text-align:center; }
+    .tamper-input:focus { border-color:var(--amber); box-shadow:0 0 0 2px rgba(245,158,11,.15); }
+    .tamper-hint  { font-size:.7rem; color:var(--mute); font-family:'JetBrains Mono',monospace; }
+
+    /* ── Action Buttons ── */
+    .action-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .act-btn { padding:18px 16px; border-radius:12px; font-size:.95rem; font-weight:700; font-family:'Poppins',sans-serif; cursor:pointer; transition:all .2s; display:flex; align-items:center; justify-content:center; gap:10px; }
+    .act-btn:hover:not(:disabled) { transform:translateY(-3px); box-shadow:0 10px 28px rgba(0,0,0,.35); }
+    .act-btn:active:not(:disabled) { transform:translateY(0); }
+    .act-btn:disabled { opacity:.3; cursor:not-allowed; transform:none; }
+    .btn-drop   { background:rgba(244,63,94,.14); border:1.5px solid rgba(244,63,94,.45); color:var(--red2); }
+    .btn-drop:hover:not(:disabled)   { background:rgba(244,63,94,.26); border-color:var(--red); }
+    .btn-resend { background:rgba(6,182,212,.14); border:1.5px solid rgba(6,182,212,.45); color:var(--cyan2); }
+    .btn-resend:hover:not(:disabled) { background:rgba(6,182,212,.26); border-color:var(--cyan); }
+
+    /* ── Result Flash ── */
+    .result-flash { display:none; padding:13px 18px; border-radius:10px; font-size:.85rem; font-weight:600; margin-top:12px; line-height:1.5; }
+    .result-flash.show  { display:block; animation:flash-in .35s ease; }
+    @keyframes flash-in { from{opacity:0;transform:scale(.97);}to{opacity:1;transform:scale(1);} }
+    .rf-success { background:rgba(16,185,129,.1);  border:1px solid rgba(16,185,129,.3); color:var(--green2); }
+    .rf-danger  { background:rgba(244,63,94,.1);  border:1px solid rgba(244,63,94,.3);  color:var(--red2); }
+    .rf-warning { background:rgba(245,158,11,.1); border:1px solid rgba(245,158,11,.3); color:var(--amber2); }
+    .rf-info    { background:rgba(6,182,212,.08); border:1px solid rgba(6,182,212,.25); color:var(--cyan2); }
+
+    /* ── Activity Log ── */
+    .log-toolbar { display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+    .filter-btn { font-size:.68rem; font-weight:600; padding:3px 10px; border-radius:4px; border:1px solid #1e293b; background:none; color:var(--mute); cursor:pointer; font-family:'Poppins',sans-serif; transition:all .2s; }
+    .filter-btn.active { border-color:var(--cyan); color:var(--cyan2); background:rgba(6,182,212,.1); }
+    .filter-btn:hover:not(.active) { color:var(--text); border-color:#334155; }
+    .activity-log { background:#020408; border:1px solid var(--border); border-radius:10px; padding:16px; font-family:'JetBrains Mono',monospace; font-size:.75rem; max-height:320px; overflow-y:auto; line-height:1.9; }
+    .activity-log::-webkit-scrollbar { width:4px; }
+    .activity-log::-webkit-scrollbar-track { background:transparent; }
+    .activity-log::-webkit-scrollbar-thumb { background:#1e293b; border-radius:2px; }
+    .log-line  { display:flex; gap:10px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,.03); }
+    .log-time  { color:#334155; min-width:82px; flex-shrink:0; }
+    .log-event { color:#475569; min-width:120px; flex-shrink:0; }
+    .log-msg   { color:#94a3b8; flex:1; }
+    .log-msg.success { color:var(--green2); }
+    .log-msg.danger  { color:var(--red2); }
+    .log-msg.warning { color:var(--amber2); }
+    .log-msg.info    { color:var(--cyan2); }
+    .log-empty { color:var(--mute); text-align:center; padding:24px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="hd-brand">
+      <span class="hd-icon">🖥️</span>
+      <span style="color:var(--cyan2);letter-spacing:.04em;">SERVER</span>
+      <span style="color:var(--cyan3);font-weight:400;">CONTROL PANEL</span>
+      <span style="color:#0a2030;font-weight:400;">/ SentinelAuth</span>
+    </div>
+    <div class="hd-badges">
+      <div class="badge badge-role"><div class="dot"></div> SERVER</div>
+      <div class="badge badge-disc" id="connBadge"><div class="dot"></div> Connecting…</div>
+      <div class="badge badge-disc" id="adminBadge"><div class="dot"></div> Admin: Offline</div>
+      <div class="badge badge-disc" id="attackerBadge"><div class="dot"></div> Attacker: Offline</div>
+    </div>
+    <button class="btn-logout" onclick="logout()">← Exit</button>
+  </header>
+
+  <div class="mode-notice" id="modeNotice">
+    💻 <strong>Browser Tab Mode (GitHub Pages)</strong> — Open <strong>admin.html</strong> and <strong>attacker.html</strong> in other tabs of this same browser window.
+  </div>
+  <div class="mode-notice" id="multiDeviceNotice" style="background:linear-gradient(135deg,#020e1a,#031a0a);border-color:rgba(16,185,129,.25);color:#34d399;">
+    📱 <strong>Multi-Device Mode</strong> — Connected via WebSocket from <span id="deviceIp">your device</span> — all three devices syncing in real time.
+  </div>
+
+  <div class="mitm-banner" id="mitmBanner">
+    <div class="mitm-pulse"></div>
+    <span>⚠️ <strong>MITM ACTIVE</strong> — Attacker is intercepting · Mode: <strong id="mitmModeLabel">—</strong> · Awaiting your decision on intercepted packets</span>
+  </div>
+
+  <main>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-icon">📨</span>
+        <div class="stat-val" id="statSessions">0</div>
+        <div class="stat-lbl">OTP Sessions</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">🔴</span>
+        <div class="stat-val" id="statIntercepted" style="color:var(--red2);">0</div>
+        <div class="stat-lbl">Intercepted</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">🚫</span>
+        <div class="stat-val" id="statDropped" style="color:var(--amber2);">0</div>
+        <div class="stat-lbl">Packets Dropped</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">✅</span>
+        <div class="stat-val" id="statAuth" style="color:var(--green2);">0</div>
+        <div class="stat-lbl">Auth Success</div>
+      </div>
+    </div>
+
+    <!-- Network Status -->
+    <div class="card">
+      <div class="card-title">📡 Network Status Monitor <span class="ct-right" id="mitmChip" style="color:var(--mute);">MITM: INACTIVE</span></div>
+      <div class="status-monitor">
+        <div class="sm-item">
+          <div class="sm-lbl">MITM Status</div>
+          <div class="sm-val v-mute" id="smMitm">● CLEAN</div>
+        </div>
+        <div class="sm-item">
+          <div class="sm-lbl">Attack Mode</div>
+          <div class="sm-val v-mute" id="smMode">—</div>
+        </div>
+        <div class="sm-item">
+          <div class="sm-lbl">Pending Packet</div>
+          <div class="sm-val v-mute" id="smPending">None</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Attack Alerts -->
+    <div class="card">
+      <div class="card-title">🚨 Attack Alerts
+        <span class="ct-right">
+          <button onclick="clearAlerts()" style="background:none;border:1px solid #1e293b;color:var(--mute);font-size:.65rem;padding:3px 8px;border-radius:4px;cursor:pointer;font-family:'Poppins',sans-serif;">Clear All</button>
+        </span>
+      </div>
+      <div class="alert-zone" id="alertZone">
+        <div class="alert-placeholder">No alerts — network is clean…</div>
+      </div>
+    </div>
+
+    <!-- Payload Interceptor -->
+    <div class="card interceptor" id="interceptorCard" style="border-color:rgba(244,63,94,.45);">
+      <div class="card-title" style="color:var(--red2);">
+        🔴 Payload Intercepted
+        <span class="ct-right" id="interceptModeChip" style="color:var(--red2);">MODE: —</span>
+      </div>
+      <div class="payload-box" id="payloadDisplay"></div>
+
+      <div class="action-grid">
+        <button class="act-btn btn-drop"   id="btnDrop"   onclick="doDrop()">🚫 Drop Packet</button>
+        <button class="act-btn btn-resend" id="btnResend" onclick="doResendOtp()">🔄 Resend OTP to User</button>
+      </div>
+
+      <div class="result-flash" id="resultFlash"></div>
+    </div>
+
+    <!-- Activity Log -->
+    <div class="card">
+      <div class="card-title">📟 Activity Log
+        <span class="ct-right">
+          <button onclick="clearLog()" style="background:none;border:1px solid #1e293b;color:var(--mute);font-size:.65rem;padding:3px 8px;border-radius:4px;cursor:pointer;font-family:'Poppins',sans-serif;">Clear</button>
+        </span>
+      </div>
+      <div class="log-toolbar">
+        <span style="font-size:.72rem;color:var(--mute);font-family:'JetBrains Mono',monospace;">Filter:</span>
+        <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+        <button class="filter-btn" onclick="setFilter('danger',this)">Attacks</button>
+        <button class="filter-btn" onclick="setFilter('warning',this)">Warnings</button>
+        <button class="filter-btn" onclick="setFilter('success',this)">Success</button>
+        <button class="filter-btn" onclick="setFilter('info',this)">Info</button>
+      </div>
+      <div class="activity-log" id="activityLog">
+        <div class="log-empty">[ Monitoring network — waiting for events… ]</div>
+      </div>
+    </div>
+
+  </main>
+
+<script>
+// ── Auth Guard ───────────────────────────────────────────────────────────────
+if (sessionStorage.getItem('sa_role') !== 'server') { window.location.href = 'login.html'; }
+
+// ── Transport Detection ──────────────────────────────────────────────────────
+const isLocal = (h => h==='localhost'||h==='127.0.0.1'||/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h))(window.location.hostname);
+
+// ── State ────────────────────────────────────────────────────────────────────
+let ws=null, bc=null, useBC=!isLocal;
+let capturedPayload = null;
+let stats = { sessions:0, intercepted:0, dropped:0, auth:0 };
+let logFilter = 'all', allLogs = [];
+
+// ── Transport ─────────────────────────────────────────────────────────────────
+let wsRetries = 0;
+function initTransport() {
+  if (!useBC && window.location.port) {
+    ws = new WebSocket(`ws://${window.location.host}`);
+    ws.onopen    = () => {
+      wsRetries = 0;
+      wsSend({ type:'register', role:'server' });
+      if (!['localhost','127.0.0.1'].includes(window.location.hostname)) {
+        document.getElementById('multiDeviceNotice').classList.add('show');
+        document.getElementById('deviceIp').textContent = window.location.hostname;
+      }
+    };
+    ws.onclose   = () => {
+      updateConnBadge(false);
+      const delay = Math.min(500 * (wsRetries + 1), 5000);
+      wsRetries++;
+      setTimeout(initTransport, delay);
+    };
+    ws.onerror   = () => ws.close();
+    ws.onmessage = e => handleMessage(JSON.parse(e.data));
+  } else {
+    useBC = true;
+    document.getElementById('modeNotice').classList.add('show');
+    bc = new BroadcastChannel('sentinelauth-v2');
+    bc.onmessage = e => handleMessage(e.data);
+    updateConnBadge(true);
+    bcPost({ type:'peer_connected', role:'server' });
+    setInterval(() => bcPost({ type:'heartbeat', role:'server' }), 3000);
+  }
+}
+function wsSend(d) { if (ws && ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify(d)); }
+function bcPost(d) { if (bc) bc.postMessage(d); }
+function send(d)   { useBC ? bcPost(d) : wsSend(d); }
+
+// ── Message Handler ───────────────────────────────────────────────────────────
+function handleMessage(msg) {
+  switch(msg.type) {
+
+    case 'registered': {
+      updateConnBadge(true);
+      if (msg.connectedRoles?.includes('admin'))    updatePeerBadge('adminBadge',    true,  'Admin');
+      if (msg.connectedRoles?.includes('attacker')) updatePeerBadge('attackerBadge', true,  'Attacker');
+      if (msg.mitm?.active) showMitmBanner(msg.mitm);
+      addLog('SYS', 'Server Control Panel online', 'info');
+      break;
+    }
+    case 'peer_connected': {
+      if (msg.role==='admin')    updatePeerBadge('adminBadge',    true, 'Admin');
+      if (msg.role==='attacker') updatePeerBadge('attackerBadge', true, 'Attacker');
+      addLog('NET', `${cap(msg.role)} connected`, 'info');
+      break;
+    }
+    case 'peer_disconnected': {
+      if (msg.role==='admin')    { updatePeerBadge('adminBadge',    false, 'Admin');    }
+      if (msg.role==='attacker') { updatePeerBadge('attackerBadge', false, 'Attacker'); hideMitmBanner(); }
+      addLog('NET', `${cap(msg.role)} disconnected`, 'warning');
+      break;
+    }
+    case 'heartbeat': {
+      if (msg.role==='admin')    updatePeerBadge('adminBadge',    true, 'Admin');
+      if (msg.role==='attacker') updatePeerBadge('attackerBadge', true, 'Attacker');
+      break;
+    }
+    case 'mitm_status_update': {
+      if (msg.mitm?.active) showMitmBanner(msg.mitm);
+      else hideMitmBanner();
+      break;
+    }
+    case 'session_created':
+    case 'otp_issued': {
+      if (msg.type === 'session_created') {
+        stats.sessions++;
+        updateStats();
+        addLog('SESSION', 'New OTP session created · 30s window', 'info');
+      }
+      break;
+    }
+    case 'payload_intercepted': {
+      stats.intercepted++;
+      updateStats();
+      capturedPayload = msg.payload;
+      showInterceptor(msg.payload, msg.mode);
+      addSmPending('⚠️ PACKET HELD');
+      addLog('INTERCEPT', `Packet captured — Mode: ${(msg.mode||'').toUpperCase()} · Awaiting your decision`, 'danger');
+      addAlert(`🔴 Payload intercepted in <strong>${(msg.mode||'').toUpperCase()}</strong> mode — choose an action below!`, 'danger');
+      break;
+    }
+    case 'payload_auto_forwarded': {
+      hideInterceptor();
+      addSmPending('None');
+      addLog('AUTO', 'Packet auto-forwarded (passive 2s timer)', 'info');
+      break;
+    }
+    case 'action_executed': {
+      addLog('ACTION', `Server action confirmed: ${(msg.action||'').toUpperCase()}`, 'info');
+      if (msg.action === 'resend_otp') {
+        showResultFlash('rf-success', '✅ New OTP generated and sent to the user successfully!');
+        addAlert('🔄 Fresh OTP issued to user — old session invalidated, new 30s window started.', 'info');
+        setTimeout(hideInterceptor, 1500);
+        addSmPending('None');
+      }
+      if (msg.action === 'drop') { hideInterceptor(); addSmPending('None'); }
+      break;
+    }
+    case 'payload_blocked_by_attacker': {
+      addSmPending('None');
+      addLog('DROP', 'Packet dropped by server action', 'danger');
+      break;
+    }
+    case 'verification_result': {
+      const r = msg.result;
+      const map = {
+        success:         'rf-success',
+        replay_success:  'rf-danger',
+        tamper_blocked:  'rf-danger',
+        replay_blocked:  'rf-warning',
+        wrong_otp:       'rf-warning',
+        expired:         'rf-warning',
+        blocked:         'rf-danger',
+      };
+      const logCls = ['success'].includes(r.status) ? 'success' : r.tag==='danger' ? 'danger' : 'warning';
+      showResultFlash(map[r.status]||'rf-warning', r.reason);
+      addLog('RESULT', r.reason, logCls);
+      if (r.status === 'success') { stats.auth++; updateStats(); }
+      if (r.status === 'replay_success') {
+        stats.auth++; updateStats();
+        addAlert('🚨 <strong>SESSION HIJACKED</strong> — Attacker authenticated via replay attack!', 'danger');
+      }
+      if (r.status === 'tamper_blocked') addAlert('✏️ Tamper attempt detected and blocked by HMAC verification!', 'warning');
+      if (r.status === 'replay_blocked') addAlert('🔁 Replay attack blocked — nonce already consumed!', 'warning');
+      hideInterceptor();
+      addSmPending('None');
+      break;
+    }
+    case 'event_log': {
+      const cls = msg.status==='danger'?'danger':msg.status==='success'?'success':msg.status==='warning'?'warning':'info';
+      addLog(msg.event||'EVENT', msg.message, cls);
+      if (msg.event==='MITM_CONFIG' && msg.status==='danger') addAlert(`⚠️ ${msg.message}`, 'danger');
+      if (msg.event==='MITM_REPLAY')  addAlert(`🔁 ${msg.message}`, 'danger');
+      if (msg.event==='MITM_TAMPER')  addAlert(`✏️ ${msg.message}`, 'warning');
+      break;
+    }
+  }
+}
+
+// ── Interceptor UI ────────────────────────────────────────────────────────────
+function showInterceptor(payload, mode) {
+  clearResultFlash();
+  document.getElementById('interceptorCard').classList.add('show');
+  document.getElementById('interceptModeChip').textContent = 'MODE: ' + (mode||'').toUpperCase();
+  document.getElementById('payloadDisplay').innerHTML = renderPayload(payload);
+  // Enable buttons
+  ['btnDrop','btnResend'].forEach(id => {
+    document.getElementById(id).disabled = false;
+  });
+}
+function hideInterceptor() {
+  document.getElementById('interceptorCard').classList.remove('show');
+  capturedPayload = null;
+}
+function renderPayload(p) {
+  const sh = h => h ? h.substring(0,14)+'…'+h.slice(-6) : '—';
+  return `
+    <div class="pb-row"><span class="pb-key">otp</span><span class="pb-val" style="color:var(--red2);font-weight:800;letter-spacing:6px;font-size:1.1rem;">${p.otp}</span></div>
+    <div class="pb-row"><span class="pb-key">nonce</span><span class="pb-val" style="color:var(--cyan2);">${p.nonce}</span></div>
+    <div class="pb-row"><span class="pb-key">hmac_sig</span><span class="pb-val" style="color:var(--violet2);">${sh(p.hmacSig)}</span></div>
+    <div class="pb-row"><span class="pb-key">salt</span><span class="pb-val" style="color:var(--green2);">${p.salt}</span></div>`;
+}
+
+// ── Server Actions ────────────────────────────────────────────────────────────
+function doDrop() {
+  disableActionBtns();
+  stats.dropped++;
+  updateStats();
+  send({ type:'server_action', action:'drop' });
+  showResultFlash('rf-danger', '🚫 Packet dropped — admin must request a new OTP.');
+  addLog('SRV_ACTION', 'Packet dropped by server', 'danger');
+  addAlert('🚫 Intercepted packet DROPPED — admin must click Request New OTP.', 'warning');
+  addSmPending('None');
+  setTimeout(hideInterceptor, 1200);
+}
+function doResendOtp() {
+  disableActionBtns();
+  // Show spinner message immediately so user sees feedback
+  showResultFlash('rf-info', '🔄 Generating fresh OTP and sending to user… please wait.');
+  addLog('SRV_ACTION', 'Server triggered OTP resend', 'info');
+  addSmPending('None');
+  // Send to server — the server will reply with otp_issued to admin and action_executed here
+  send({ type:'server_action', action:'resend_otp' });
+  // In BC mode, admin handles resend locally — hide interceptor after a short delay
+  if (useBC) setTimeout(hideInterceptor, 800);
+  // In WS mode, hideInterceptor is triggered by the 'action_executed' message from server
+}
+function disableActionBtns() {
+  ['btnDrop','btnResend'].forEach(id => document.getElementById(id).disabled = true);
+}
+
+// ── Result Flash ──────────────────────────────────────────────────────────────
+function showResultFlash(cls, msg) {
+  const el = document.getElementById('resultFlash');
+  el.className = 'result-flash show ' + cls;
+  el.textContent = msg;
+}
+function clearResultFlash() {
+  const el = document.getElementById('resultFlash');
+  el.className = 'result-flash';
+  el.textContent = '';
+}
+
+// ── Attack Alerts ─────────────────────────────────────────────────────────────
+function addAlert(html, type='info') {
+  const zone = document.getElementById('alertZone');
+  const ph = zone.querySelector('.alert-placeholder');
+  if (ph) ph.remove();
+  const cls = type==='danger'?'al-danger':type==='warning'?'al-warning':'al-info';
+  const icon = type==='danger'?'🚨':type==='warning'?'⚠️':'ℹ️';
+  const div = document.createElement('div');
+  div.className = `alert-item ${cls}`;
+  div.innerHTML = `
+    <span style="font-size:1.1rem;flex-shrink:0;">${icon}</span>
+    <span style="flex:1;">${html}</span>
+    <span class="alert-ts">${new Date().toLocaleTimeString()}</span>
+    <button class="alert-dismiss" onclick="this.parentElement.remove()">✕</button>`;
+  zone.insertBefore(div, zone.firstChild);
+  if (type==='info') setTimeout(() => { try{ div.remove(); }catch{} }, 8000);
+}
+function clearAlerts() {
+  document.getElementById('alertZone').innerHTML = '<div class="alert-placeholder">No alerts — network is clean…</div>';
+}
+
+// ── Activity Log ───────────────────────────────────────────────────────────────
+function addLog(event, msg, cls='info') {
+  allLogs.unshift({ event, msg, cls, time: new Date().toLocaleTimeString() });
+  renderLog();
+}
+function renderLog() {
+  const log = document.getElementById('activityLog');
+  const filtered = logFilter==='all' ? allLogs : allLogs.filter(l => l.cls===logFilter);
+  if (!filtered.length) { log.innerHTML='<div class="log-empty">[ No entries for this filter ]</div>'; return; }
+  log.innerHTML = filtered.map(l =>
+    `<div class="log-line">
+      <span class="log-time">${l.time}</span>
+      <span class="log-event">[${l.event}]</span>
+      <span class="log-msg ${l.cls}">${l.msg}</span>
+     </div>`).join('');
+}
+function setFilter(f, btn) {
+  logFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderLog();
+}
+function clearLog() {
+  allLogs = [];
+  document.getElementById('activityLog').innerHTML = '<div class="log-empty">[ Log cleared ]</div>';
+}
+
+// ── Stats ───────────────────────────────────────────────────────────────────
+function updateStats() {
+  document.getElementById('statSessions').textContent    = stats.sessions;
+  document.getElementById('statIntercepted').textContent = stats.intercepted;
+  document.getElementById('statDropped').textContent     = stats.dropped;
+  document.getElementById('statAuth').textContent        = stats.auth;
+}
+
+// ── MITM Status ──────────────────────────────────────────────────────────────
+function showMitmBanner(mitm) {
+  document.getElementById('mitmBanner').classList.add('show');
+  document.getElementById('mitmModeLabel').textContent = (mitm.mode||'').toUpperCase();
+  document.getElementById('mitmChip').textContent = `MITM: ${(mitm.mode||'').toUpperCase()} ACTIVE`;
+  document.getElementById('mitmChip').style.color = 'var(--red2)';
+  document.getElementById('smMitm').textContent  = '● ACTIVE';
+  document.getElementById('smMitm').className    = 'sm-val v-red';
+  document.getElementById('smMode').textContent  = (mitm.mode||'—').toUpperCase();
+  document.getElementById('smMode').className    = 'sm-val v-amber';
+}
+function hideMitmBanner() {
+  document.getElementById('mitmBanner').classList.remove('show');
+  document.getElementById('mitmChip').textContent = 'MITM: INACTIVE';
+  document.getElementById('mitmChip').style.color = '';
+  document.getElementById('smMitm').textContent = '● CLEAN';
+  document.getElementById('smMitm').className   = 'sm-val v-green';
+  document.getElementById('smMode').textContent = '—';
+  document.getElementById('smMode').className   = 'sm-val v-mute';
+}
+function addSmPending(val) {
+  document.getElementById('smPending').textContent = val;
+  document.getElementById('smPending').className   = 'sm-val ' + (val==='None' ? 'v-mute' : 'v-red');
+}
+
+// ── Badges ───────────────────────────────────────────────────────────────────
+function updateConnBadge(ok) {
+  const el = document.getElementById('connBadge');
+  el.className = ok ? 'badge badge-conn' : 'badge badge-disc';
+  el.innerHTML = `<div class="dot"></div> ${ok?'Connected':'Reconnecting…'}`;
+}
+function updatePeerBadge(id, online, label) {
+  const el = document.getElementById(id);
+  el.className = online ? 'badge badge-warn' : 'badge badge-disc';
+  el.innerHTML = `<div class="dot"></div> ${label}: ${online?'Online':'Offline'}`;
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+function cap(s) { return s ? s.charAt(0).toUpperCase()+s.slice(1) : ''; }
+function logout() { sessionStorage.removeItem('sa_role'); window.location.href='login.html'; }
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+initTransport();
+</script>
+</body>
+</html>

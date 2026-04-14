@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SentinelAuth — Device Setup</title>
+  <meta name="description" content="SentinelAuth three-device sync setup guide — get URLs for Admin, Attacker and Server devices.">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: #020408;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image:
+        linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+    }
+
+    /* Brand bar */
+    header {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(2,4,8,0.95);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      padding: 14px 28px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { font-size: 1.05rem; font-weight: 800; color: #f1f5f9; display: flex; align-items: center; gap: 10px; }
+    .brand-tag { font-size: .72rem; color: #475569; font-weight: 400; background: rgba(255,255,255,.05); padding: 3px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,.08); }
+    .btn-back { font-size: .78rem; color: #64748b; background: none; border: 1px solid #1e293b; border-radius: 6px; padding: 6px 14px; cursor: pointer; font-family: 'Poppins', sans-serif; text-decoration: none; transition: color .2s, border-color .2s; }
+    .btn-back:hover { color: #cbd5e1; border-color: #334155; }
+
+    /* Main content */
+    main { max-width: 960px; margin: 0 auto; padding: 48px 20px 80px; width: 100%; position: relative; z-index: 1; }
+
+    /* Hero */
+    .hero { text-align: center; margin-bottom: 52px; }
+    .hero-icon { font-size: 3.5rem; margin-bottom: 16px; display: block; filter: drop-shadow(0 0 24px rgba(59,130,246,.5)); }
+    .hero h1 { font-size: 2.4rem; font-weight: 900; background: linear-gradient(135deg, #60a5fa, #a78bfa, #34d399); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; letter-spacing: -.5px; margin-bottom: 10px; }
+    .hero p { color: #64748b; font-size: .95rem; max-width: 540px; margin: 0 auto; line-height: 1.75; }
+
+    /* Status bar */
+    .status-bar {
+      display: flex; align-items: center; gap: 14px; justify-content: center;
+      background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07);
+      border-radius: 12px; padding: 14px 24px; margin-bottom: 40px; flex-wrap: wrap;
+    }
+    .sb-item { display: flex; align-items: center; gap: 7px; font-size: .82rem; color: #64748b; font-family: 'JetBrains Mono', monospace; }
+    .sb-dot  { width: 8px; height: 8px; border-radius: 50%; }
+    .sb-dot.green { background: #10b981; box-shadow: 0 0 6px rgba(16,185,129,.6); }
+    .sb-dot.red   { background: #f43f5e; box-shadow: 0 0 6px rgba(244,63,94,.6); }
+    .sb-dot.amber { background: #f59e0b; animation: pulse-amber 1.4s infinite; }
+    @keyframes pulse-amber { 0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.5);}50%{box-shadow:0 0 0 6px rgba(245,158,11,0);} }
+    .sb-val { color: #e2e8f0; font-weight: 700; }
+
+    /* Server URL display */
+    .server-url-block {
+      background: rgba(59,130,246,.06); border: 1px solid rgba(59,130,246,.2);
+      border-radius: 12px; padding: 18px 22px; margin-bottom: 40px;
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .sub-icon { font-size: 1.4rem; flex-shrink: 0; }
+    .sub-text { flex: 1; min-width: 0; }
+    .sub-label { font-size: .68rem; font-weight: 700; color: #64748b; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 4px; }
+    .sub-url   { font-family: 'JetBrains Mono', monospace; font-size: .9rem; color: #60a5fa; word-break: break-all; }
+    .btn-copy-main { flex-shrink: 0; background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.35); color: #60a5fa; border-radius: 8px; padding: 8px 16px; font-size: .78rem; font-weight: 600; cursor: pointer; font-family: 'Poppins', sans-serif; transition: all .2s; white-space: nowrap; }
+    .btn-copy-main:hover { background: rgba(59,130,246,.25); }
+
+    /* Step heading */
+    .step-header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+    .step-num { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg,#3b82f6,#6366f1); display: flex; align-items: center; justify-content: center; font-size: .85rem; font-weight: 800; color: white; flex-shrink: 0; }
+    .step-title { font-size: 1.1rem; font-weight: 700; color: #f1f5f9; }
+
+    /* Device cards grid */
+    .device-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-bottom: 48px; }
+
+    .device-card {
+      border-radius: 16px; padding: 24px;
+      border: 1px solid;
+      position: relative; overflow: hidden;
+      transition: transform .25s, box-shadow .25s;
+    }
+    .device-card:hover { transform: translateY(-4px); }
+
+    /* Admin — Blue */
+    .card-admin {
+      background: radial-gradient(ellipse at 20% 20%, rgba(59,130,246,.1) 0%, rgba(15,23,42,.95) 70%);
+      border-color: rgba(59,130,246,.3);
+    }
+    .card-admin:hover { box-shadow: 0 16px 48px rgba(59,130,246,.15); }
+
+    /* Attacker — Red */
+    .card-attacker {
+      background: radial-gradient(ellipse at 80% 20%, rgba(244,63,94,.1) 0%, rgba(15,23,42,.95) 70%);
+      border-color: rgba(244,63,94,.3);
+    }
+    .card-attacker:hover { box-shadow: 0 16px 48px rgba(244,63,94,.15); }
+
+    /* Server — Teal */
+    .card-server {
+      background: radial-gradient(ellipse at 50% 20%, rgba(6,182,212,.1) 0%, rgba(15,23,42,.95) 70%);
+      border-color: rgba(6,182,212,.3);
+    }
+    .card-server:hover { box-shadow: 0 16px 48px rgba(6,182,212,.15); }
+
+    .card-device-label {
+      font-size: .6rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+      font-family: 'JetBrains Mono', monospace; padding: 3px 10px; border-radius: 4px;
+      display: inline-block; margin-bottom: 16px;
+    }
+    .label-admin    { background: rgba(59,130,246,.15); color: #60a5fa;  border: 1px solid rgba(59,130,246,.3); }
+    .label-attacker { background: rgba(244,63,94,.12);  color: #fb7185;  border: 1px solid rgba(244,63,94,.3); }
+    .label-server   { background: rgba(6,182,212,.12);  color: #22d3ee;  border: 1px solid rgba(6,182,212,.3); }
+
+    .card-icon  { font-size: 2.4rem; display: block; margin-bottom: 10px; }
+    .card-role  { font-size: 1.4rem; font-weight: 900; letter-spacing: .06em; margin-bottom: 6px; }
+    .role-admin    { color: #60a5fa; }
+    .role-attacker { color: #fb7185; }
+    .role-server   { color: #22d3ee; }
+
+    .card-desc { font-size: .8rem; color: #64748b; line-height: 1.7; margin-bottom: 18px; }
+
+    /* URL box inside card */
+    .card-url-box {
+      background: rgba(0,0,0,.35); border-radius: 8px; padding: 10px 14px;
+      font-family: 'JetBrains Mono', monospace; font-size: .75rem; margin-bottom: 10px;
+      border: 1px solid rgba(255,255,255,.06); word-break: break-all;
+    }
+    .cub-label { font-size: .6rem; color: #475569; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 4px; }
+    .cub-url   { color: #94a3b8; }
+
+    /* Creds */
+    .creds-box   { background: rgba(0,0,0,.25); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-family: 'JetBrains Mono', monospace; font-size: .72rem; color: #475569; border: 1px solid rgba(255,255,255,.04); }
+    .creds-box span { color: #94a3b8; }
+    .creds-bullet { color: #334155; margin: 0 6px; }
+
+    /* Copy button */
+    .btn-copy {
+      width: 100%; padding: 10px; border-radius: 8px; font-size: .8rem; font-weight: 700;
+      font-family: 'Poppins', sans-serif; cursor: pointer; border: 1.5px solid;
+      transition: all .2s; display: flex; align-items: center; justify-content: center; gap: 6px;
+      background: transparent;
+    }
+    .btn-admin    { color: #60a5fa;  border-color: rgba(59,130,246,.4); }
+    .btn-admin:hover    { background: rgba(59,130,246,.12); }
+    .btn-attacker { color: #fb7185;  border-color: rgba(244,63,94,.4); }
+    .btn-attacker:hover { background: rgba(244,63,94,.12); }
+    .btn-server   { color: #22d3ee;  border-color: rgba(6,182,212,.4); }
+    .btn-server:hover   { background: rgba(6,182,212,.12); }
+
+    /* How-to steps */
+    .steps-card {
+      background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.06);
+      border-radius: 16px; padding: 28px; margin-bottom: 40px;
+    }
+    .steps-card h2 { font-size: .88rem; font-weight: 700; color: #94a3b8; letter-spacing: .06em; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; margin-bottom: 20px; }
+    .step-list { display: flex; flex-direction: column; gap: 14px; }
+    .step-item { display: flex; align-items: flex-start; gap: 14px; }
+    .step-circle { width: 28px; height: 28px; border-radius: 50%; font-size: .75rem; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: white; margin-top: 1px; }
+    .sc-blue   { background: linear-gradient(135deg,#3b82f6,#6366f1); }
+    .sc-red    { background: linear-gradient(135deg,#f43f5e,#dc2626); }
+    .sc-teal   { background: linear-gradient(135deg,#06b6d4,#0891b2); }
+    .sc-violet { background: linear-gradient(135deg,#8b5cf6,#7c3aed); }
+    .step-content h3 { font-size: .85rem; font-weight: 700; color: #e2e8f0; margin-bottom: 3px; }
+    .step-content p  { font-size: .78rem; color: #64748b; line-height: 1.65; }
+    .step-content code { background: rgba(255,255,255,.06); padding: 1px 6px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: .75rem; color: #94a3b8; }
+
+    /* Tips */
+    .tip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .tip-card { background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.06); border-radius: 10px; padding: 14px 16px; }
+    .tip-icon  { font-size: 1.3rem; margin-bottom: 6px; display: block; }
+    .tip-title { font-size: .8rem; font-weight: 700; color: #94a3b8; margin-bottom: 4px; }
+    .tip-body  { font-size: .72rem; color: #475569; line-height: 1.6; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 28px; right: 24px; z-index: 999;
+      background: #0f172a; border: 1px solid rgba(16,185,129,.4); color: #34d399;
+      padding: 10px 20px; border-radius: 10px; font-size: .82rem; font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+      transform: translateY(80px); opacity: 0; transition: all .3s;
+      box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    /* Connection dot badge in header */
+    .conn-badge {
+      display: flex; align-items: center; gap: 6px;
+      font-size: .72rem; color: #64748b; font-family: 'JetBrains Mono', monospace;
+      background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07);
+      padding: 4px 12px; border-radius: 20px;
+    }
+    .conn-dot { width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; animation: pulse-amber 1.4s infinite; }
+
+    @media (max-width: 600px) {
+      .hero h1 { font-size: 1.8rem; }
+      main { padding: 28px 16px 60px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      🛡️ SentinelAuth
+      <span class="brand-tag">Device Setup</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="conn-badge"><div class="conn-dot" id="connDot"></div><span id="connStatus">Detecting server…</span></div>
+      <a href="login.html" class="btn-back">← Login</a>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- Hero -->
+    <div class="hero">
+      <span class="hero-icon">📡</span>
+      <h1>Three-Device Sync</h1>
+      <p>Run the demo across three physical devices on the same Wi-Fi. Each device gets a dedicated role — Admin, Attacker, and Server Operator — all communicating in real time with near-zero latency.</p>
+    </div>
+
+    <!-- Status bar -->
+    <div class="status-bar" id="statusBar">
+      <div class="sb-item"><div class="sb-dot amber"></div> Detecting server…</div>
+    </div>
+
+    <!-- Server URL block -->
+    <div class="server-url-block" id="serverUrlBlock" style="display:none;">
+      <span class="sub-icon">🌐</span>
+      <div class="sub-text">
+        <div class="sub-label">Server Base URL (share with all devices)</div>
+        <div class="sub-url" id="serverBaseUrl">—</div>
+      </div>
+      <button class="btn-copy-main" onclick="copyText(document.getElementById('serverBaseUrl').textContent, 'Copied!')">📋 Copy</button>
+    </div>
+
+    <!-- Step 1: Start server -->
+    <div class="steps-card">
+      <h2>📋 Quick Setup Guide</h2>
+      <div class="step-list">
+        <div class="step-item">
+          <div class="step-circle sc-blue">1</div>
+          <div class="step-content">
+            <h3>Start the Server</h3>
+            <p>On the host machine, run: <code>npm run dev</code> or <code>node server.js</code>. All devices must be on the same Wi-Fi network.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-circle sc-blue">2</div>
+          <div class="step-content">
+            <h3>Open this Setup Page on Each Device</h3>
+            <p>Visit <code>http://&lt;HOST-IP&gt;:3000/setup.html</code> on each device. The page will auto-detect the server and show you the exact URL to open.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-circle sc-red">3</div>
+          <div class="step-content">
+            <h3>Device 1 → Admin</h3>
+            <p>Copy the Admin URL below and open it. Enter password <code>admin123</code>. This is the legitimate user requesting OTPs.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-circle sc-red">4</div>
+          <div class="step-content">
+            <h3>Device 2 → Attacker</h3>
+            <p>Copy the Attacker URL. Enter password <code>hack3r</code>. Toggle MITM ON, choose an attack mode, then the Admin submits their OTP.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-circle sc-teal">5</div>
+          <div class="step-content">
+            <h3>Device 3 → Server Operator</h3>
+            <p>Copy the Server URL. Enter password <code>server123</code>. When a packet is intercepted, you'll see it appear here — decide to forward, tamper, drop, or resend.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-circle sc-violet">6</div>
+          <div class="step-content">
+            <h3>Run the Demo</h3>
+            <p>On Device 1, click <strong>Request OTP</strong>. Watch all three devices update simultaneously. The OTP arrives, the attacker intercepts, the server decides. Zero-delay real-time sync!</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Device cards -->
+    <div class="step-header">
+      <div class="step-num">▶</div>
+      <div class="step-title">Device URLs — Copy & Open on Each Device</div>
+    </div>
+
+    <div class="device-grid">
+
+      <!-- Admin -->
+      <div class="device-card card-admin">
+        <span class="card-device-label label-admin">Device 1</span>
+        <span class="card-icon">🛡️</span>
+        <div class="card-role role-admin">ADMIN</div>
+        <p class="card-desc">The legitimate user. Requests OTPs and submits them for authentication. Sees the full cryptographic flow live.</p>
+        <div class="card-url-box">
+          <div class="cub-label">Open this URL on Device 1</div>
+          <div class="cub-url" id="urlAdmin">http://…:3000/admin.html</div>
+        </div>
+        <div class="creds-box">username<span class="creds-bullet">·</span><span>admin</span><span class="creds-bullet">|</span>password<span class="creds-bullet">·</span><span>admin123</span></div>
+        <button class="btn-copy btn-admin" onclick="copyText(document.getElementById('urlAdmin').textContent, 'Admin URL copied!')">📋 Copy Admin URL</button>
+      </div>
+
+      <!-- Attacker -->
+      <div class="device-card card-attacker">
+        <span class="card-device-label label-attacker">Device 2</span>
+        <span class="card-icon">💀</span>
+        <div class="card-role role-attacker">ATTACKER</div>
+        <p class="card-desc">The man-in-the-middle. Intercepts OTP packets in passive, tamper, or replay mode and watches the cryptographic defenses play out.</p>
+        <div class="card-url-box">
+          <div class="cub-label">Open this URL on Device 2</div>
+          <div class="cub-url" id="urlAttacker">http://…:3000/attacker.html</div>
+        </div>
+        <div class="creds-box">username<span class="creds-bullet">·</span><span>attacker</span><span class="creds-bullet">|</span>password<span class="creds-bullet">·</span><span>hack3r</span></div>
+        <button class="btn-copy btn-attacker" onclick="copyText(document.getElementById('urlAttacker').textContent, 'Attacker URL copied!')">📋 Copy Attacker URL</button>
+      </div>
+
+      <!-- Server -->
+      <div class="device-card card-server">
+        <span class="card-device-label label-server">Device 3</span>
+        <span class="card-icon">🖥️</span>
+        <div class="card-role role-server">SERVER</div>
+        <p class="card-desc">The server operator. Monitors all traffic, sees intercepted packets, and decides their fate — forward, tamper, drop, or resend a fresh OTP.</p>
+        <div class="card-url-box">
+          <div class="cub-label">Open this URL on Device 3</div>
+          <div class="cub-url" id="urlServer">http://…:3000/server-control.html</div>
+        </div>
+        <div class="creds-box">username<span class="creds-bullet">·</span><span>server</span><span class="creds-bullet">|</span>password<span class="creds-bullet">·</span><span>server123</span></div>
+        <button class="btn-copy btn-server" onclick="copyText(document.getElementById('urlServer').textContent, 'Server URL copied!')">📋 Copy Server URL</button>
+      </div>
+
+    </div>
+
+    <!-- Tips -->
+    <div class="step-header">
+      <div class="step-num">💡</div>
+      <div class="step-title">Tips for Best Experience</div>
+    </div>
+    <div class="tip-grid">
+      <div class="tip-card">
+        <span class="tip-icon">📶</span>
+        <div class="tip-title">Same Wi-Fi Required</div>
+        <p class="tip-body">All devices — including the host — must connect to the same local network. Mobile hotspot works too if all connect to it.</p>
+      </div>
+      <div class="tip-card">
+        <span class="tip-icon">⚡</span>
+        <div class="tip-title">Near-Zero Latency</div>
+        <p class="tip-body">TCP_NODELAY is enabled server-side. WebSocket messages fan out to all three devices instantly with no buffering delay.</p>
+      </div>
+      <div class="tip-card">
+        <span class="tip-icon">🔄</span>
+        <div class="tip-title">Auto-Reconnect</div>
+        <p class="tip-body">If a device loses Wi-Fi, the client will retry every 2.5 seconds and rejoin seamlessly. No page reload needed.</p>
+      </div>
+      <div class="tip-card">
+        <span class="tip-icon">🖥️</span>
+        <div class="tip-title">Firewall Notice</div>
+        <p class="tip-body">If other devices can't reach yours, allow port 3000 in Windows Firewall (or temporarily disable it for the demo).</p>
+      </div>
+      <div class="tip-card">
+        <span class="tip-icon">📱</span>
+        <div class="tip-title">Works on Mobile</div>
+        <p class="tip-body">All pages are mobile-responsive. You can use a phone, tablet, or laptop — any browser with WebSocket support works.</p>
+      </div>
+      <div class="tip-card">
+        <span class="tip-icon">🔐</span>
+        <div class="tip-title">30-Second OTP Window</div>
+        <p class="tip-body">Each OTP session lasts exactly 30 seconds. All devices see the same countdown timer synced to the server clock.</p>
+      </div>
+    </div>
+
+  </main>
+
+  <div class="toast" id="toast">✅ Copied to clipboard!</div>
+
+<script>
+  // ── Detect server URL and populate device links ──────────────────────────────
+  const baseUrl = `${window.location.protocol}//${window.location.host}`;
+
+  // Populate URLs immediately from window.location
+  document.getElementById('serverBaseUrl').textContent = baseUrl;
+  document.getElementById('urlAdmin').textContent    = baseUrl + '/admin.html';
+  document.getElementById('urlAttacker').textContent = baseUrl + '/attacker.html';
+  document.getElementById('urlServer').textContent   = baseUrl + '/server-control.html';
+  document.getElementById('serverUrlBlock').style.display = 'flex';
+
+  // ── Fetch /api/info to show live connection counts ────────────────────────────
+  async function loadServerInfo() {
+    try {
+      const res  = await fetch('/api/info');
+      const info = await res.json();
+
+      // Connected roles status
+      const roles  = info.connectedRoles || [];
+      const roleOf = r => roles.includes(r);
+
+      document.getElementById('statusBar').innerHTML = `
+        <div class="sb-item"><div class="sb-dot ${roleOf('admin') ? 'green' : 'red'}"></div> Admin: <span class="sb-val">${roleOf('admin') ? 'Online' : 'Offline'}</span></div>
+        <div class="sb-item" style="color:rgba(255,255,255,.15);">|</div>
+        <div class="sb-item"><div class="sb-dot ${roleOf('attacker') ? 'green' : 'red'}"></div> Attacker: <span class="sb-val">${roleOf('attacker') ? 'Online' : 'Offline'}</span></div>
+        <div class="sb-item" style="color:rgba(255,255,255,.15);">|</div>
+        <div class="sb-item"><div class="sb-dot ${roleOf('server') ? 'green' : 'red'}"></div> Server: <span class="sb-val">${roleOf('server') ? 'Online' : 'Offline'}</span></div>
+        <div class="sb-item" style="color:rgba(255,255,255,.15);">|</div>
+        <div class="sb-item">Port: <span class="sb-val">${info.port}</span></div>
+        <div class="sb-item">Active: <span class="sb-val">${roles.length}/3</span></div>
+      `;
+
+      // Update connection header badge
+      document.getElementById('connDot').style.background   = '#10b981';
+      document.getElementById('connDot').style.boxShadow    = '0 0 6px rgba(16,185,129,.6)';
+      document.getElementById('connDot').style.animation    = 'none';
+      document.getElementById('connStatus').textContent = `Server Online · ${roles.length}/3 connected`;
+
+      // If network IP is different from localhost, update URLs
+      if (info.ips && info.ips.length > 0) {
+        const ip = info.ips[0];
+        const netBase = `http://${ip}:${info.port}`;
+        // Only switch if we're currently on localhost
+        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+          document.getElementById('serverBaseUrl').textContent = netBase + ' (for other devices — replace localhost)';
+        }
+      }
+
+    } catch(e) {
+      document.getElementById('statusBar').innerHTML = `
+        <div class="sb-item"><div class="sb-dot red"></div> Cannot reach server — make sure <strong style="color:#f87171;margin:0 4px;">node server.js</strong> is running on port 3000</div>
+      `;
+      document.getElementById('connDot').style.background = '#f43f5e';
+      document.getElementById('connDot').style.animation  = 'none';
+      document.getElementById('connStatus').textContent   = 'Server Offline';
+    }
+  }
+
+  loadServerInfo();
+  setInterval(loadServerInfo, 5000);  // refresh every 5 s
+
+  // ── Copy helper ───────────────────────────────────────────────────────────────
+  function copyText(text, msg) {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text.trim()).then(() => showToast(msg || 'Copied!')).catch(() => fallbackCopy(text, msg));
+    } else {
+      fallbackCopy(text, msg);
+    }
+  }
+  function fallbackCopy(text, msg) {
+    const ta = document.createElement('textarea');
+    ta.value = text.trim();
+    ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    try { document.execCommand('copy'); showToast(msg || 'Copied!'); } catch {}
+    document.body.removeChild(ta);
+  }
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = '✅ ' + msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2400);
+  }
+</script>
+</body>
+</html>
