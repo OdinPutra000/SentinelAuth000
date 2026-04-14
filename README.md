@@ -138,3 +138,4 @@ Enable GitHub Pages → Settings → Pages → Branch: main → Save.
 ├── render.yaml          → Render.com deployment config
 └── package.json
 ```
+"# SentinelAuth000" 
