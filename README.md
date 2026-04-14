@@ -100,20 +100,27 @@ The app automatically detects when WebSocket isn't available and falls back to *
 
 ---
 
-## 🌐 Deploy on GitHub Pages (Tab Mode)
+---
 
-```bash
-git add .
-git commit -m "feat: three-device sync"
-git push -u origin main
-```
-Enable GitHub Pages → Settings → Pages → Branch: main → Save.
+## 🌐 Deployed on GitHub Pages
 
-> **Note:** GitHub Pages uses BroadcastChannel — all three roles must be open in different tabs of the same browser (no cross-device). For real cross-device demo, use `node server.js` locally.
+The project is now configured for automated deployment to GitHub Pages.
+
+**Repository:** [SentinelAuth000](https://github.com/OdinPutra000/SentinelAuth000)
+
+### How to Activate Deployment:
+1. Go to your repository on GitHub.
+2. Navigate to **Settings** > **Pages**.
+3. Under **Build and deployment** > **Source**, select **GitHub Actions**.
+4. The deployment will start automatically!
+
+> **Note:** GitHub Pages uses `BroadcastChannel` for communication. This means all roles (Admin, Server, Attacker) must be open in the same browser (different tabs) on the same device. For a real cross-device demo, run the Node.js server locally.
 
 ---
 
 ## 🛠️ Troubleshooting
+...
+
 
 | Problem | Fix |
 |---------|-----|
